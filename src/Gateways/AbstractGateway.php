@@ -1,0 +1,203 @@
+<?php
+/**
+ * Base class providing shared helpers for all MemberCraft gateways.
+ *
+ * @package MemberCraft\Gateways
+ */
+
+declare(strict_types=1);
+
+namespace MemberCraft\Gateways;
+
+use MemberCraft\Database\MembershipRepository;
+use MemberCraft\Database\PaymentRepository;
+use MemberCraft\Database\PlanRepository;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+abstract class AbstractGateway implements GatewayInterface {
+
+	protected PlanRepository $plans;
+	protected MembershipRepository $memberships;
+	protected PaymentRepository $payments;
+
+	public function __construct(
+		PlanRepository $plans,
+		MembershipRepository $memberships,
+		PaymentRepository $payments
+	) {
+		$this->plans       = $plans;
+		$this->memberships = $memberships;
+		$this->payments    = $payments;
+	}
+
+	/**
+	 * Retrieve saved settings for this gateway.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function get_settings(): array {
+		$all = get_option( 'membercraft_gateway_settings', array() );
+		$id  = $this->get_id();
+		return ( is_array( $all ) && isset( $all[ $id ] ) && is_array( $all[ $id ] ) ) ? $all[ $id ] : array();
+	}
+
+	/**
+	 * Retrieve a single setting key for this gateway.
+	 *
+	 * @param string $key     Setting key.
+	 * @param mixed  $default Default value.
+	 * @return mixed
+	 */
+	protected function get_option( string $key, $default = '' ) {
+		$settings = $this->get_settings();
+		return array_key_exists( $key, $settings ) ? $settings[ $key ] : $default;
+	}
+
+	/**
+	 * Whether sandbox/test mode is enabled.
+	 */
+	public function is_test_mode(): bool {
+		return ! empty( $this->get_option( 'test_mode', 1 ) );
+	}
+
+	/**
+	 * Whether this gateway is enabled in admin settings.
+	 */
+	public function is_enabled(): bool {
+		return ! empty( $this->get_option( 'enabled', 0 ) );
+	}
+
+	/**
+	 * Default paid support is true.
+	 */
+	public function supports_paid(): bool {
+		return true;
+	}
+
+	/**
+	 * Public webhook URL for this gateway.
+	 */
+	public function get_webhook_url(): string {
+		return rest_url( 'membercraft/v1/webhooks/' . $this->get_id() );
+	}
+
+	/**
+	 * Public return URL for browser redirects after hosted checkout.
+	 *
+	 * @param int    $membership_id Membership ID.
+	 * @param string $status        'success' or 'cancel'.
+	 */
+	protected function build_return_url( int $membership_id, string $status = 'success' ): string {
+		$base = membercraft()->get_account_url();
+		return add_query_arg(
+			array(
+				'mc_return'     => $status,
+				'mc_gateway'    => $this->get_id(),
+				'mc_membership' => $membership_id,
+			),
+			$base
+		);
+	}
+
+	/**
+	 * Default no-op return handler.
+	 *
+	 * @param array<string, mixed> $query_params Query parameters.
+	 * @return bool|\WP_Error
+	 */
+	public function handle_return( array $query_params ) {
+		return true;
+	}
+
+	/**
+	 * Default portal URL (empty string if not supported by gateway).
+	 *
+	 * @param object $membership Membership object.
+	 * @return string|\WP_Error
+	 */
+	public function get_portal_url( object $membership ) {
+		return '';
+	}
+
+	/**
+	 * Helper for performing HTTP requests using the WordPress HTTP API.
+	 *
+	 * @param string               $url     Endpoint URL.
+	 * @param array<string, mixed> $args    wp_remote_request args.
+	 * @return array<string, mixed>|\WP_Error Decoded JSON response body or WP_Error.
+	 */
+	protected function http_request( string $url, array $args = array() ) {
+		$defaults = array(
+			'timeout' => 25,
+		);
+
+		$response = wp_remote_request( $url, wp_parse_args( $args, $defaults ) );
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$body = (string) wp_remote_retrieve_body( $response );
+		$json = json_decode( $body, true );
+
+		if ( $code < 200 || $code >= 300 ) {
+			$message = $this->extract_error_message( $json, $body, $code );
+			return new \WP_Error(
+				'mc_gateway_http_error',
+				$message,
+				array(
+					'status' => $code,
+					'body'   => $json ?: $body,
+				)
+			);
+		}
+
+		return is_array( $json ) ? $json : array();
+	}
+
+	/**
+	 * Extract readable API error message from Stripe/PayPal/Square payloads.
+	 *
+	 * @param mixed  $json Decoded JSON body.
+	 * @param string $raw  Raw response string.
+	 * @param int    $code HTTP status code.
+	 */
+	private function extract_error_message( $json, string $raw, int $code ): string {
+		if ( is_array( $json ) ) {
+			if ( ! empty( $json['error']['message'] ) ) {
+				return (string) $json['error']['message'];
+			}
+			if ( ! empty( $json['errors'][0]['detail'] ) ) {
+				return (string) $json['errors'][0]['detail'];
+			}
+			if ( ! empty( $json['message'] ) ) {
+				return (string) $json['message'];
+			}
+			if ( ! empty( $json['error_description'] ) ) {
+				return (string) $json['error_description'];
+			}
+		}
+
+		return sprintf(
+			/* translators: 1: HTTP code, 2: raw body */
+			__( 'Payment gateway returned HTTP %1$d: %2$s', 'membercraft' ),
+			$code,
+			wp_strip_all_tags( substr( $raw, 0, 200 ) )
+		);
+	}
+
+	/**
+	 * Convert a decimal amount to smallest currency unit (cents).
+	 */
+	protected function to_minor_units( float $amount, string $currency ): int {
+		$zero_decimal = array( 'JPY', 'KRW', 'VND', 'CLP' );
+		if ( in_array( strtoupper( $currency ), $zero_decimal, true ) ) {
+			return (int) round( $amount );
+		}
+		return (int) round( $amount * 100 );
+	}
+}
