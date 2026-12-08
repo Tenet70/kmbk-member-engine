@@ -1,13 +1,13 @@
 <?php
 /**
- * Zero-dependency PSR-4 autoloader for MemberCraft.
+ * Zero-dependency PSR-4 autoloader for KMBK Member Engine.
  *
- * @package MemberCraft
+ * @package KMBKMemberEngine
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft;
+namespace KMBKMemberEngine;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -18,7 +18,7 @@ final class Autoloader {
 	/**
 	 * Namespace prefix.
 	 */
-	private const PREFIX = 'MemberCraft\\';
+	private const PREFIX = 'KMBKMemberEngine\\';
 
 	/**
 	 * Register the autoloader.
@@ -28,7 +28,7 @@ final class Autoloader {
 	}
 
 	/**
-	 * Load a class file matching the MemberCraft namespace.
+	 * Load a class file matching the KMBK Member Engine namespace.
 	 *
 	 * @param string $class Fully-qualified class name.
 	 */
@@ -38,7 +38,7 @@ final class Autoloader {
 		}
 
 		$relative = substr( $class, strlen( self::PREFIX ) );
-		$file     = MEMBERCRAFT_PATH . 'src/' . str_replace( '\\', '/', $relative ) . '.php';
+		$file     = KMBK_MEMBER_ENGINE_PATH . 'src/' . str_replace( '\\', '/', $relative ) . '.php';
 
 		if ( file_exists( $file ) ) {
 			require_once $file;

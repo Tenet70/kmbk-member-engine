@@ -3,14 +3,14 @@
  * Payment Gateway Interface.
  *
  * Implement this interface (or extend AbstractGateway) to add custom payment
- * gateways via the `membercraft_register_gateways` filter.
+ * gateways via the `kmbk_member_engine_register_gateways` filter.
  *
- * @package MemberCraft\Gateways
+ * @package KMBKMemberEngine\Gateways
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Gateways;
+namespace KMBKMemberEngine\Gateways;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;

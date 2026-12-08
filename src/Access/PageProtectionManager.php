@@ -2,12 +2,12 @@
 /**
  * Helper service to attach/detach WordPress pages to Membership Plans in one click.
  *
- * @package MemberCraft\Access
+ * @package KMBKMemberEngine\Access
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Access;
+namespace KMBKMemberEngine\Access;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -91,7 +91,7 @@ class PageProtectionManager {
 
 		update_post_meta( $post_id, '_mc_restrict_plans', array_values( array_unique( array_filter( $plans ) ) ) );
 
-		do_action( 'membercraft_post_added_to_plan', $post_id, $plan_id, $action );
+		do_action( 'kmbk_member_engine_post_added_to_plan', $post_id, $plan_id, $action );
 
 		return true;
 	}
@@ -110,13 +110,13 @@ class PageProtectionManager {
 			update_post_meta( $post_id, '_mc_restrict_enabled', 0 );
 		}
 
-		do_action( 'membercraft_post_removed_from_plan', $post_id, $plan_id );
+		do_action( 'kmbk_member_engine_post_removed_from_plan', $post_id, $plan_id );
 
 		return true;
 	}
 
 	/**
-	 * Unlock / remove all MemberCraft restrictions from a post or page.
+	 * Unlock / remove all KMBK Member Engine restrictions from a post or page.
 	 */
 	public static function unlock_post( int $post_id ): bool {
 		update_post_meta( $post_id, '_mc_restrict_enabled', 0 );
@@ -132,13 +132,13 @@ class PageProtectionManager {
 	public static function create_protected_page_for_plan( string $title, int $plan_id, string $action = 'redirect_login' ) {
 		$title = sanitize_text_field( $title );
 		if ( '' === $title ) {
-			return new \WP_Error( 'mc_missing_title', __( 'Page title is required.', 'membercraft' ) );
+			return new \WP_Error( 'kmbkmb_missing_title', __( 'Page title is required.', 'kmbk-member-engine' ) );
 		}
 
 		$page_id = wp_insert_post(
 			array(
 				'post_title'   => $title,
-				'post_content' => __( 'Welcome! This page is exclusive to members.', 'membercraft' ),
+				'post_content' => __( 'Welcome! This page is exclusive to members.', 'kmbk-member-engine' ),
 				'post_status'  => 'publish',
 				'post_type'    => 'page',
 			),

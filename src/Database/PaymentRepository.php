@@ -2,12 +2,12 @@
 /**
  * Repository for Payment Transactions.
  *
- * @package MemberCraft\Database
+ * @package KMBKMemberEngine\Database
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Database;
+namespace KMBKMemberEngine\Database;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -20,7 +20,7 @@ class PaymentRepository {
 	 */
 	private function table(): string {
 		global $wpdb;
-		return $wpdb->prefix . 'mc_payments';
+		return $wpdb->prefix . 'kmbkmb_payments';
 	}
 
 	/**
@@ -52,7 +52,7 @@ class PaymentRepository {
 			'gateway'                => $gateway,
 			'gateway_transaction_id' => $transaction_id,
 			'amount'                 => number_format( (float) ( $data['amount'] ?? 0 ), 2, '.', '' ),
-			'currency'               => strtoupper( sanitize_text_field( (string) ( $data['currency'] ?? membercraft()->get_setting( 'currency', 'USD' ) ) ) ),
+			'currency'               => strtoupper( sanitize_text_field( (string) ( $data['currency'] ?? kmbk_member_engine()->get_setting( 'currency', 'USD' ) ) ) ),
 			'status'                 => sanitize_key( (string) ( $data['status'] ?? 'completed' ) ),
 			'meta'                   => wp_json_encode( is_array( $data['meta'] ?? null ) ? $data['meta'] : array() ),
 			'created_at'             => current_time( 'mysql', true ),
@@ -63,7 +63,7 @@ class PaymentRepository {
 		$payment_id = (int) $wpdb->insert_id;
 
 		if ( 'completed' === $insert['status'] ) {
-			do_action( 'membercraft_payment_completed', $payment_id, $insert );
+			do_action( 'kmbk_member_engine_payment_completed', $payment_id, $insert );
 		}
 
 		return $payment_id;

@@ -1,17 +1,17 @@
 <?php
 /**
- * Base class providing shared helpers for all MemberCraft gateways.
+ * Base class providing shared helpers for all KMBK Member Engine gateways.
  *
- * @package MemberCraft\Gateways
+ * @package KMBKMemberEngine\Gateways
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Gateways;
+namespace KMBKMemberEngine\Gateways;
 
-use MemberCraft\Database\MembershipRepository;
-use MemberCraft\Database\PaymentRepository;
-use MemberCraft\Database\PlanRepository;
+use KMBKMemberEngine\Database\MembershipRepository;
+use KMBKMemberEngine\Database\PaymentRepository;
+use KMBKMemberEngine\Database\PlanRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -39,7 +39,7 @@ abstract class AbstractGateway implements GatewayInterface {
 	 * @return array<string, mixed>
 	 */
 	public function get_settings(): array {
-		$all = get_option( 'membercraft_gateway_settings', array() );
+		$all = get_option( 'kmbk_member_engine_gateway_settings', array() );
 		$id  = $this->get_id();
 		return ( is_array( $all ) && isset( $all[ $id ] ) && is_array( $all[ $id ] ) ) ? $all[ $id ] : array();
 	}
@@ -81,7 +81,7 @@ abstract class AbstractGateway implements GatewayInterface {
 	 * Public webhook URL for this gateway.
 	 */
 	public function get_webhook_url(): string {
-		return rest_url( 'membercraft/v1/webhooks/' . $this->get_id() );
+		return rest_url( 'kmbk-member-engine/v1/webhooks/' . $this->get_id() );
 	}
 
 	/**
@@ -91,12 +91,12 @@ abstract class AbstractGateway implements GatewayInterface {
 	 * @param string $status        'success' or 'cancel'.
 	 */
 	protected function build_return_url( int $membership_id, string $status = 'success' ): string {
-		$base = membercraft()->get_account_url();
+		$base = kmbk_member_engine()->get_account_url();
 		return add_query_arg(
 			array(
-				'mc_return'     => $status,
-				'mc_gateway'    => $this->get_id(),
-				'mc_membership' => $membership_id,
+				'kmbkmb_return'     => $status,
+				'kmbkmb_gateway'    => $this->get_id(),
+				'kmbkmb_membership' => $membership_id,
 			),
 			$base
 		);
@@ -147,7 +147,7 @@ abstract class AbstractGateway implements GatewayInterface {
 		if ( $code < 200 || $code >= 300 ) {
 			$message = $this->extract_error_message( $json, $body, $code );
 			return new \WP_Error(
-				'mc_gateway_http_error',
+				'kmbkmb_gateway_http_error',
 				$message,
 				array(
 					'status' => $code,
@@ -184,7 +184,7 @@ abstract class AbstractGateway implements GatewayInterface {
 
 		return sprintf(
 			/* translators: 1: HTTP code, 2: raw body */
-			__( 'Payment gateway returned HTTP %1$d: %2$s', 'membercraft' ),
+			__( 'Payment gateway returned HTTP %1$d: %2$s', 'kmbk-member-engine' ),
 			$code,
 			wp_strip_all_tags( substr( $raw, 0, 200 ) )
 		);

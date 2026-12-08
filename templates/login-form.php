@@ -2,7 +2,7 @@
 /**
  * Member Login Form Template.
  *
- * Override by copying to: your-theme/membercraft/login-form.php
+ * Override by copying to: your-theme/kmbk-member-engine/login-form.php
  *
  * @var bool               $is_logged_in
  * @var \WP_User           $current_user
@@ -10,7 +10,7 @@
  * @var string             $pricing_url
  * @var array<int, string> $errors
  *
- * @package MemberCraft\Templates
+ * @package KMBKMemberEngine\Templates
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -18,18 +18,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( $is_logged_in ) : ?>
-	<div class="mc-card mc-login-card">
+	<div class="kmbkmb-card kmbkmb-login-card">
 		<p>
 			<?php
 			printf(
 				/* translators: %s: user display name */
-				esc_html__( 'You are already logged in as %s.', 'membercraft' ),
+				esc_html__( 'You are already logged in as %s.', 'kmbk-member-engine' ),
 				'<strong>' . esc_html( $current_user->display_name ) . '</strong>'
 			);
 			?>
 		</p>
-		<a href="<?php echo esc_url( membercraft()->get_account_url() ); ?>" class="mc-btn mc-btn--primary">
-			<?php esc_html_e( 'Go to My Account', 'membercraft' ); ?>
+		<a href="<?php echo esc_url( kmbk_member_engine()->get_account_url() ); ?>" class="kmbkmb-btn kmbkmb-btn--primary">
+			<?php esc_html_e( 'Go to My Account', 'kmbk-member-engine' ); ?>
 		</a>
 	</div>
 	<?php
@@ -37,43 +37,43 @@ if ( $is_logged_in ) : ?>
 endif;
 ?>
 
-<div class="mc-card mc-login-card">
-	<h2><?php esc_html_e( 'Member Login', 'membercraft' ); ?></h2>
+<div class="kmbkmb-card kmbkmb-login-card">
+	<h2><?php esc_html_e( 'Member Login', 'kmbk-member-engine' ); ?></h2>
 
 	<?php foreach ( $errors as $err ) : ?>
-		<div class="mc-alert mc-alert--error"><?php echo esc_html( $err ); ?></div>
+		<div class="kmbkmb-alert kmbkmb-alert--error"><?php echo esc_html( $err ); ?></div>
 	<?php endforeach; ?>
 
-	<form method="post" class="mc-form">
-		<?php wp_nonce_field( 'mc_login', 'mc_login_nonce' ); ?>
-		<input type="hidden" name="mc_action" value="login" />
-		<input type="hidden" name="mc_redirect_to" value="<?php echo esc_attr( $redirect ); ?>" />
+	<form method="post" class="kmbkmb-form">
+		<?php wp_nonce_field( 'kmbkmb_login', 'kmbkmb_login_nonce' ); ?>
+		<input type="hidden" name="kmbkmb_action" value="login" />
+		<input type="hidden" name="kmbkmb_redirect_to" value="<?php echo esc_attr( $redirect ); ?>" />
 
-		<div class="mc-field">
-			<label for="mc_user_login"><?php esc_html_e( 'Email or Username', 'membercraft' ); ?></label>
-			<input type="text" id="mc_user_login" name="mc_user_login" class="mc-input" required />
+		<div class="kmbkmb-field">
+			<label for="kmbkmb_user_login"><?php esc_html_e( 'Email or Username', 'kmbk-member-engine' ); ?></label>
+			<input type="text" id="kmbkmb_user_login" name="kmbkmb_user_login" class="kmbkmb-input" required />
 		</div>
 
-		<div class="mc-field">
-			<label for="mc_user_pass"><?php esc_html_e( 'Password', 'membercraft' ); ?></label>
-			<input type="password" id="mc_user_pass" name="mc_user_pass" class="mc-input" required />
+		<div class="kmbkmb-field">
+			<label for="kmbkmb_user_pass"><?php esc_html_e( 'Password', 'kmbk-member-engine' ); ?></label>
+			<input type="password" id="kmbkmb_user_pass" name="kmbkmb_user_pass" class="kmbkmb-input" required />
 		</div>
 
-		<div class="mc-field mc-field--inline">
+		<div class="kmbkmb-field kmbkmb-field--inline">
 			<label>
-				<input type="checkbox" name="mc_remember" value="1" />
-				<?php esc_html_e( 'Remember me', 'membercraft' ); ?>
+				<input type="checkbox" name="kmbkmb_remember" value="1" />
+				<?php esc_html_e( 'Remember me', 'kmbk-member-engine' ); ?>
 			</label>
-			<a href="<?php echo esc_url( wp_lostpassword_url() ); ?>"><?php esc_html_e( 'Forgot password?', 'membercraft' ); ?></a>
+			<a href="<?php echo esc_url( wp_lostpassword_url() ); ?>"><?php esc_html_e( 'Forgot password?', 'kmbk-member-engine' ); ?></a>
 		</div>
 
-		<button type="submit" class="mc-btn mc-btn--primary mc-btn--full">
-			<?php esc_html_e( 'Log In', 'membercraft' ); ?>
+		<button type="submit" class="kmbkmb-btn kmbkmb-btn--primary kmbkmb-btn--full">
+			<?php esc_html_e( 'Log In', 'kmbk-member-engine' ); ?>
 		</button>
 	</form>
 
-	<p class="mc-login-footer">
-		<?php esc_html_e( 'Not a member yet?', 'membercraft' ); ?>
-		<a href="<?php echo esc_url( $pricing_url ); ?>"><?php esc_html_e( 'Join now', 'membercraft' ); ?></a>
+	<p class="kmbkmb-login-footer">
+		<?php esc_html_e( 'Not a member yet?', 'kmbk-member-engine' ); ?>
+		<a href="<?php echo esc_url( $pricing_url ); ?>"><?php esc_html_e( 'Join now', 'kmbk-member-engine' ); ?></a>
 	</p>
 </div>

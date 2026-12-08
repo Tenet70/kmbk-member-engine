@@ -4,12 +4,12 @@
  *
  * Uses WordPress's native HTTP API — zero external SDK conflicts.
  *
- * @package MemberCraft\Gateways
+ * @package KMBKMemberEngine\Gateways
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Gateways;
+namespace KMBKMemberEngine\Gateways;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -24,11 +24,11 @@ class StripeGateway extends AbstractGateway {
 	}
 
 	public function get_label(): string {
-		return __( 'Stripe (Card, Apple Pay, Google Pay)', 'membercraft' );
+		return __( 'Stripe (Card, Apple Pay, Google Pay)', 'kmbk-member-engine' );
 	}
 
 	public function get_description(): string {
-		return __( 'Accept one-time and recurring memberships via Stripe Checkout with built-in Customer Billing Portal.', 'membercraft' );
+		return __( 'Accept one-time and recurring memberships via Stripe Checkout with built-in Customer Billing Portal.', 'kmbk-member-engine' );
 	}
 
 	public function is_configured(): bool {
@@ -38,42 +38,42 @@ class StripeGateway extends AbstractGateway {
 	public function get_settings_fields(): array {
 		return array(
 			'enabled'              => array(
-				'label'   => __( 'Enable Stripe', 'membercraft' ),
+				'label'   => __( 'Enable Stripe', 'kmbk-member-engine' ),
 				'type'    => 'checkbox',
 				'default' => 0,
 			),
 			'test_mode'            => array(
-				'label'   => __( 'Test Mode', 'membercraft' ),
+				'label'   => __( 'Test Mode', 'kmbk-member-engine' ),
 				'type'    => 'checkbox',
 				'default' => 1,
 			),
 			'test_publishable_key' => array(
-				'label'       => __( 'Test Publishable Key', 'membercraft' ),
+				'label'       => __( 'Test Publishable Key', 'kmbk-member-engine' ),
 				'type'        => 'text',
 				'placeholder' => 'pk_test_...',
 			),
 			'test_secret_key'      => array(
-				'label'       => __( 'Test Secret Key', 'membercraft' ),
+				'label'       => __( 'Test Secret Key', 'kmbk-member-engine' ),
 				'type'        => 'password',
 				'placeholder' => 'sk_test_...',
 			),
 			'live_publishable_key' => array(
-				'label'       => __( 'Live Publishable Key', 'membercraft' ),
+				'label'       => __( 'Live Publishable Key', 'kmbk-member-engine' ),
 				'type'        => 'text',
 				'placeholder' => 'pk_live_...',
 			),
 			'live_secret_key'      => array(
-				'label'       => __( 'Live Secret Key', 'membercraft' ),
+				'label'       => __( 'Live Secret Key', 'kmbk-member-engine' ),
 				'type'        => 'password',
 				'placeholder' => 'sk_live_...',
 			),
 			'webhook_secret'       => array(
-				'label'       => __( 'Webhook Signing Secret', 'membercraft' ),
+				'label'       => __( 'Webhook Signing Secret', 'kmbk-member-engine' ),
 				'type'        => 'password',
 				'placeholder' => 'whsec_...',
 				'description' => sprintf(
 					/* translators: %s: webhook URL */
-					__( 'Add this endpoint in Stripe Dashboard → Developers → Webhooks: %s', 'membercraft' ),
+					__( 'Add this endpoint in Stripe Dashboard → Developers → Webhooks: %s', 'kmbk-member-engine' ),
 					'<code>' . esc_html( $this->get_webhook_url() ) . '</code>'
 				),
 			),
@@ -85,7 +85,7 @@ class StripeGateway extends AbstractGateway {
 	 */
 	public function create_checkout_session( object $plan, \WP_User $user, int $membership_id, array $args = array() ) {
 		if ( ! $this->is_configured() ) {
-			return new \WP_Error( 'mc_stripe_unconfigured', __( 'Stripe is not configured yet.', 'membercraft' ) );
+			return new \WP_Error( 'kmbkmb_stripe_unconfigured', __( 'Stripe is not configured yet.', 'kmbk-member-engine' ) );
 		}
 
 		$is_recurring = ( 'recurring' === $plan->type );
@@ -95,9 +95,9 @@ class StripeGateway extends AbstractGateway {
 		$success_url = ! empty( $plan->redirect_url )
 			? add_query_arg(
 				array(
-					'mc_return'     => 'success',
-					'mc_gateway'    => 'stripe',
-					'mc_membership' => $membership_id,
+					'kmbkmb_return'     => 'success',
+					'kmbkmb_gateway'    => 'stripe',
+					'kmbkmb_membership' => $membership_id,
 					'session_id'    => '{CHECKOUT_SESSION_ID}',
 				),
 				(string) $plan->redirect_url
@@ -152,7 +152,7 @@ class StripeGateway extends AbstractGateway {
 		}
 
 		if ( empty( $response['url'] ) ) {
-			return new \WP_Error( 'mc_stripe_no_url', __( 'Stripe did not return a checkout URL.', 'membercraft' ) );
+			return new \WP_Error( 'kmbkmb_stripe_no_url', __( 'Stripe did not return a checkout URL.', 'kmbk-member-engine' ) );
 		}
 
 		$this->memberships->update(
@@ -180,12 +180,12 @@ class StripeGateway extends AbstractGateway {
 		$wh_secret = (string) $this->get_option( 'webhook_secret', '' );
 
 		if ( '' !== $wh_secret && ! $this->verify_signature( $payload, $sig_hdr, $wh_secret ) ) {
-			return new \WP_Error( 'mc_stripe_bad_sig', __( 'Invalid Stripe webhook signature.', 'membercraft' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'kmbkmb_stripe_bad_sig', __( 'Invalid Stripe webhook signature.', 'kmbk-member-engine' ), array( 'status' => 400 ) );
 		}
 
 		$event = json_decode( $payload, true );
 		if ( ! is_array( $event ) || empty( $event['type'] ) ) {
-			return new \WP_Error( 'mc_stripe_bad_payload', __( 'Malformed Stripe event payload.', 'membercraft' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'kmbkmb_stripe_bad_payload', __( 'Malformed Stripe event payload.', 'kmbk-member-engine' ), array( 'status' => 400 ) );
 		}
 
 		$type   = (string) $event['type'];
@@ -251,7 +251,7 @@ class StripeGateway extends AbstractGateway {
 			'/billing_portal/sessions',
 			array(
 				'customer'   => (string) $membership->gateway_customer_id,
-				'return_url' => membercraft()->get_account_url(),
+				'return_url' => kmbk_member_engine()->get_account_url(),
 			)
 		);
 

@@ -3,14 +3,14 @@
  * Theme-overridable template loader (WooCommerce-style).
  *
  * Themes can override any template by placing a file at:
- *   your-theme/membercraft/{template-name}.php
+ *   your-theme/kmbk-member-engine/{template-name}.php
  *
- * @package MemberCraft\Templates
+ * @package KMBKMemberEngine\Templates
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Templates;
+namespace KMBKMemberEngine\Templates;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -28,16 +28,16 @@ class TemplateLoader {
 
 		$theme_template = locate_template(
 			array(
-				'membercraft/' . $template_name,
+				'kmbk-member-engine/' . $template_name,
 			)
 		);
 
 		if ( $theme_template ) {
-			return (string) apply_filters( 'membercraft_locate_template', $theme_template, $template_name );
+			return (string) apply_filters( 'kmbk_member_engine_locate_template', $theme_template, $template_name );
 		}
 
-		$plugin_template = MEMBERCRAFT_PATH . 'templates/' . $template_name;
-		return (string) apply_filters( 'membercraft_locate_template', $plugin_template, $template_name );
+		$plugin_template = KMBK_MEMBER_ENGINE_PATH . 'templates/' . $template_name;
+		return (string) apply_filters( 'kmbk_member_engine_locate_template', $plugin_template, $template_name );
 	}
 
 	/**
@@ -53,7 +53,7 @@ class TemplateLoader {
 			return '';
 		}
 
-		$args = (array) apply_filters( 'membercraft_template_args', $args, $template_name );
+		$args = (array) apply_filters( 'kmbk_member_engine_template_args', $args, $template_name );
 
 		ob_start();
 		// phpcs:ignore WordPress.PHP.DontExtract.extract_extract

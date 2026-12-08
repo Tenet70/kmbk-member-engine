@@ -2,15 +2,15 @@
 /**
  * Central Access Control Evaluator.
  *
- * @package MemberCraft\Access
+ * @package KMBKMemberEngine\Access
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Access;
+namespace KMBKMemberEngine\Access;
 
-use MemberCraft\Database\MembershipRepository;
-use MemberCraft\Database\PlanRepository;
+use KMBKMemberEngine\Database\MembershipRepository;
+use KMBKMemberEngine\Database\PlanRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -75,7 +75,7 @@ class AccessManager {
 			$has_access = $this->user_has_any_plan( $user_id, $rule['plan_ids'] );
 		}
 
-		return (bool) apply_filters( 'membercraft_user_can_access_post', $has_access, $post_id, $user_id, $rule );
+		return (bool) apply_filters( 'kmbk_member_engine_user_can_access_post', $has_access, $post_id, $user_id, $rule );
 	}
 
 	/**
@@ -135,7 +135,7 @@ class AccessManager {
 		if ( $user_id <= 0 ) {
 			return false;
 		}
-		$bypass = ! empty( membercraft()->get_setting( 'admin_bypass_restriction', 1 ) );
+		$bypass = ! empty( kmbk_member_engine()->get_setting( 'admin_bypass_restriction', 1 ) );
 		return $bypass && user_can( $user_id, 'manage_options' );
 	}
 }

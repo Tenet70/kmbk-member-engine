@@ -3,25 +3,25 @@
  * Shortcodes for Pricing/Join Tables, Direct Checkout, Account, Login, and Inline Gating.
  *
  * Available shortcodes:
- *   [membercraft_pricing]       / [membercraft_join]
- *   [membercraft_checkout]
- *   [membercraft_account]
- *   [membercraft_login]
- *   [membercraft_restrict]
+ *   [kmbk_member_engine_pricing]       / [kmbk_member_engine_join]
+ *   [kmbk_member_engine_checkout]
+ *   [kmbk_member_engine_account]
+ *   [kmbk_member_engine_login]
+ *   [kmbk_member_engine_restrict]
  *
- * @package MemberCraft\Frontend
+ * @package KMBKMemberEngine\Frontend
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Frontend;
+namespace KMBKMemberEngine\Frontend;
 
-use MemberCraft\Access\AccessManager;
-use MemberCraft\Database\MembershipRepository;
-use MemberCraft\Database\PaymentRepository;
-use MemberCraft\Database\PlanRepository;
-use MemberCraft\Gateways\GatewayManager;
-use MemberCraft\Templates\TemplateLoader;
+use KMBKMemberEngine\Access\AccessManager;
+use KMBKMemberEngine\Database\MembershipRepository;
+use KMBKMemberEngine\Database\PaymentRepository;
+use KMBKMemberEngine\Database\PlanRepository;
+use KMBKMemberEngine\Gateways\GatewayManager;
+use KMBKMemberEngine\Templates\TemplateLoader;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -53,12 +53,12 @@ class Shortcodes {
 	}
 
 	public function register_hooks(): void {
-		add_shortcode( 'membercraft_pricing', array( $this, 'render_pricing' ) );
-		add_shortcode( 'membercraft_join', array( $this, 'render_pricing' ) );
-		add_shortcode( 'membercraft_checkout', array( $this, 'render_checkout' ) );
-		add_shortcode( 'membercraft_account', array( $this, 'render_account' ) );
-		add_shortcode( 'membercraft_login', array( $this, 'render_login' ) );
-		add_shortcode( 'membercraft_restrict', array( $this, 'render_restrict' ) );
+		add_shortcode( 'kmbk_member_engine_pricing', array( $this, 'render_pricing' ) );
+		add_shortcode( 'kmbk_member_engine_join', array( $this, 'render_pricing' ) );
+		add_shortcode( 'kmbk_member_engine_checkout', array( $this, 'render_checkout' ) );
+		add_shortcode( 'kmbk_member_engine_account', array( $this, 'render_account' ) );
+		add_shortcode( 'kmbk_member_engine_login', array( $this, 'render_login' ) );
+		add_shortcode( 'kmbk_member_engine_restrict', array( $this, 'render_restrict' ) );
 	}
 
 	/**
@@ -71,10 +71,10 @@ class Shortcodes {
 			array(
 				'plans'       => '', // Optional comma-separated slugs or IDs.
 				'columns'     => '3',
-				'button_text' => __( 'Join Now', 'membercraft' ),
+				'button_text' => __( 'Join Now', 'kmbk-member-engine' ),
 			),
 			is_array( $atts ) ? $atts : array(),
-			'membercraft_pricing'
+			'kmbk_member_engine_pricing'
 		);
 
 		$all_plans = $this->plans->all( array( 'status' => 'active' ) );
@@ -110,7 +110,7 @@ class Shortcodes {
 	}
 
 	/**
-	 * Render direct checkout / join form for a specific plan (or URL ?mc_plan=slug).
+	 * Render direct checkout / join form for a specific plan (or URL ?kmbkmb_plan=slug).
 	 *
 	 * @param array<string, mixed>|string $atts Shortcode attributes.
 	 */
@@ -120,11 +120,11 @@ class Shortcodes {
 				'plan' => '',
 			),
 			is_array( $atts ) ? $atts : array(),
-			'membercraft_checkout'
+			'kmbk_member_engine_checkout'
 		);
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$requested = (string) ( $atts['plan'] ?: sanitize_title( (string) wp_unslash( $_GET['mc_plan'] ?? '' ) ) );
+		$requested = (string) ( $atts['plan'] ?: sanitize_title( (string) wp_unslash( $_GET['kmbkmb_plan'] ?? '' ) ) );
 
 		$plan = null;
 		if ( '' !== $requested ) {
@@ -136,7 +136,7 @@ class Shortcodes {
 			$plan   = $active[0] ?? null;
 		}
 
-		$custom_fields = get_option( 'membercraft_custom_fields', array() );
+		$custom_fields = get_option( 'kmbk_member_engine_custom_fields', array() );
 
 		return $this->templates->render(
 			'checkout-form.php',
@@ -160,7 +160,7 @@ class Shortcodes {
 		if ( ! is_user_logged_in() ) {
 			return $this->render_login(
 				array(
-					'redirect' => membercraft()->get_account_url(),
+					'redirect' => kmbk_member_engine()->get_account_url(),
 				)
 			);
 		}
@@ -173,14 +173,14 @@ class Shortcodes {
 		foreach ( $memberships as $m ) {
 			$plan           = $this->plans->find( $m->plan_id );
 			$gateway        = $this->gateways->get( (string) $m->gateway );
-			$m->plan_name   = $plan ? $plan->name : __( 'Deleted Plan', 'membercraft' );
-			$m->plan_price  = $plan ? membercraft()->format_plan_price( $plan ) : '';
+			$m->plan_name   = $plan ? $plan->name : __( 'Deleted Plan', 'kmbk-member-engine' );
+			$m->plan_price  = $plan ? kmbk_member_engine()->format_plan_price( $plan ) : '';
 			$m->has_portal  = ( 'stripe' === $m->gateway && ! empty( $m->gateway_customer_id ) && $gateway && $gateway->is_configured() );
 			$enriched[]     = $m;
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$return_status = sanitize_key( (string) wp_unslash( $_GET['mc_return'] ?? '' ) );
+		$return_status = sanitize_key( (string) wp_unslash( $_GET['kmbkmb_return'] ?? '' ) );
 
 		return $this->templates->render(
 			'account-dashboard.php',
@@ -206,7 +206,7 @@ class Shortcodes {
 				'redirect' => '',
 			),
 			is_array( $atts ) ? $atts : array(),
-			'membercraft_login'
+			'kmbk_member_engine_login'
 		);
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -217,8 +217,8 @@ class Shortcodes {
 			array(
 				'is_logged_in' => is_user_logged_in(),
 				'current_user' => wp_get_current_user(),
-				'redirect'     => $redirect ?: membercraft()->get_account_url(),
-				'pricing_url'  => membercraft()->get_pricing_url(),
+				'redirect'     => $redirect ?: kmbk_member_engine()->get_account_url(),
+				'pricing_url'  => kmbk_member_engine()->get_pricing_url(),
 				'errors'       => CheckoutHandler::get_errors(),
 			)
 		);
@@ -226,7 +226,7 @@ class Shortcodes {
 
 	/**
 	 * Inline content restriction shortcode:
-	 *   [membercraft_restrict plans="pro,vip" message="Upgrade to view."]Secret![/membercraft_restrict]
+	 *   [kmbk_member_engine_restrict plans="pro,vip" message="Upgrade to view."]Secret![/kmbk_member_engine_restrict]
 	 *
 	 * @param array<string, mixed>|string $atts    Shortcode attributes.
 	 * @param string|null                 $content Enclosed content.
@@ -239,7 +239,7 @@ class Shortcodes {
 				'message' => '',
 			),
 			is_array( $atts ) ? $atts : array(),
-			'membercraft_restrict'
+			'kmbk_member_engine_restrict'
 		);
 
 		$plan_list = '' !== trim( (string) $atts['plans'] )
@@ -250,7 +250,7 @@ class Shortcodes {
 			return do_shortcode( (string) $content );
 		}
 
-		$style = membercraft()->get_style_settings();
+		$style = kmbk_member_engine()->get_style_settings();
 
 		return $this->templates->render(
 			'paywall-box.php',
@@ -261,8 +261,8 @@ class Shortcodes {
 				'login_label'  => (string) $style['login_prompt_label'],
 				'layout'       => (string) $style['paywall_layout'],
 				'plans'        => $this->plans->all( array( 'status' => 'active' ) ),
-				'pricing_url'  => membercraft()->get_pricing_url(),
-				'login_url'    => membercraft()->get_login_url( (string) get_permalink() ),
+				'pricing_url'  => kmbk_member_engine()->get_pricing_url(),
+				'login_url'    => kmbk_member_engine()->get_login_url( (string) get_permalink() ),
 				'is_logged_in' => is_user_logged_in(),
 				'post_id'      => (int) get_the_ID(),
 			)

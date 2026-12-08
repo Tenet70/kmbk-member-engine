@@ -2,30 +2,30 @@
 /**
  * Main Plugin Service Container and Bootstrapper.
  *
- * @package MemberCraft
+ * @package KMBKMemberEngine
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft;
+namespace KMBKMemberEngine;
 
-use MemberCraft\Access\AccessManager;
-use MemberCraft\Access\ContentFilter;
-use MemberCraft\Access\RestrictionMetaBox;
-use MemberCraft\Admin\AdminMenu;
-use MemberCraft\Admin\PagesListIntegration;
-use MemberCraft\Database\MembershipRepository;
-use MemberCraft\Database\PaymentRepository;
-use MemberCraft\Database\PlanRepository;
-use MemberCraft\Database\Schema;
-use MemberCraft\Emails\EmailManager;
-use MemberCraft\Frontend\Assets;
-use MemberCraft\Frontend\Blocks;
-use MemberCraft\Frontend\CheckoutHandler;
-use MemberCraft\Frontend\Shortcodes;
-use MemberCraft\Gateways\GatewayManager;
-use MemberCraft\Gateways\WebhookController;
-use MemberCraft\Templates\TemplateLoader;
+use KMBKMemberEngine\Access\AccessManager;
+use KMBKMemberEngine\Access\ContentFilter;
+use KMBKMemberEngine\Access\RestrictionMetaBox;
+use KMBKMemberEngine\Admin\AdminMenu;
+use KMBKMemberEngine\Admin\PagesListIntegration;
+use KMBKMemberEngine\Database\MembershipRepository;
+use KMBKMemberEngine\Database\PaymentRepository;
+use KMBKMemberEngine\Database\PlanRepository;
+use KMBKMemberEngine\Database\Schema;
+use KMBKMemberEngine\Emails\EmailManager;
+use KMBKMemberEngine\Frontend\Assets;
+use KMBKMemberEngine\Frontend\Blocks;
+use KMBKMemberEngine\Frontend\CheckoutHandler;
+use KMBKMemberEngine\Frontend\Shortcodes;
+use KMBKMemberEngine\Gateways\GatewayManager;
+use KMBKMemberEngine\Gateways\WebhookController;
+use KMBKMemberEngine\Templates\TemplateLoader;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -80,15 +80,15 @@ final class Plugin {
 		$this->booted = true;
 
 		load_plugin_textdomain(
-			'membercraft',
+			'kmbk-member-engine',
 			false,
-			dirname( MEMBERCRAFT_BASENAME ) . '/languages'
+			dirname( KMBK_MEMBER_ENGINE_BASENAME ) . '/languages'
 		);
 
 		// Ensure schema is up to date after plugin upgrades.
-		if ( get_option( 'membercraft_db_version' ) !== MEMBERCRAFT_DB_VERSION ) {
+		if ( get_option( 'kmbk_member_engine_db_version' ) !== KMBK_MEMBER_ENGINE_DB_VERSION ) {
 			Schema::create_tables();
-			update_option( 'membercraft_db_version', MEMBERCRAFT_DB_VERSION );
+			update_option( 'kmbk_member_engine_db_version', KMBK_MEMBER_ENGINE_DB_VERSION );
 		}
 
 		// Core services.
@@ -102,7 +102,7 @@ final class Plugin {
 
 		// Register hooks for lifecycle emails & cron expiration.
 		$this->emails->register_hooks();
-		add_action( 'membercraft_daily_expiration_check', array( $this->memberships, 'expire_overdue_memberships' ) );
+		add_action( 'kmbk_member_engine_daily_expiration_check', array( $this->memberships, 'expire_overdue_memberships' ) );
 
 		// REST API webhooks & gateway return routes.
 		( new WebhookController( $this->gateways ) )->register_hooks();
@@ -124,18 +124,18 @@ final class Plugin {
 		}
 
 		/**
-		 * Fires after MemberCraft has fully booted.
+		 * Fires after KMBK Member Engine has fully booted.
 		 *
 		 * @param Plugin $plugin Plugin instance.
 		 */
-		do_action( 'membercraft_loaded', $this );
+		do_action( 'kmbk_member_engine_loaded', $this );
 	}
 
 	/**
-	 * Whether MemberCraft Pro is installed and actively licensed.
+	 * Whether KMBK Member Engine Pro is installed and actively licensed.
 	 */
 	public function is_pro(): bool {
-		return (bool) apply_filters( 'membercraft_is_pro_active', false );
+		return (bool) apply_filters( 'kmbk_member_engine_is_pro_active', false );
 	}
 
 	/**
@@ -146,7 +146,7 @@ final class Plugin {
 	 * @return mixed
 	 */
 	public function get_setting( string $key, $default = '' ) {
-		$settings = get_option( 'membercraft_settings', array() );
+		$settings = get_option( 'kmbk_member_engine_settings', array() );
 		return array_key_exists( $key, $settings ) ? $settings[ $key ] : $default;
 	}
 
@@ -167,14 +167,14 @@ final class Plugin {
 			'border_radius'      => '12',
 			'button_style'       => 'solid',
 			'paywall_layout'     => 'card',
-			'paywall_heading'    => __( 'Members-Only Content', 'membercraft' ),
-			'paywall_message'    => __( 'Join a membership plan to unlock full access to this page and all exclusive member benefits.', 'membercraft' ),
-			'paywall_cta_label'  => __( 'View Membership Plans', 'membercraft' ),
-			'login_prompt_label' => __( 'Already a member? Log in', 'membercraft' ),
+			'paywall_heading'    => __( 'Members-Only Content', 'kmbk-member-engine' ),
+			'paywall_message'    => __( 'Join a membership plan to unlock full access to this page and all exclusive member benefits.', 'kmbk-member-engine' ),
+			'paywall_cta_label'  => __( 'View Membership Plans', 'kmbk-member-engine' ),
+			'login_prompt_label' => __( 'Already a member? Log in', 'kmbk-member-engine' ),
 			'custom_css'         => '',
 		);
 
-		$saved = get_option( 'membercraft_style_settings', array() );
+		$saved = get_option( 'kmbk_member_engine_style_settings', array() );
 		return wp_parse_args( is_array( $saved ) ? $saved : array(), $defaults );
 	}
 
@@ -187,7 +187,7 @@ final class Plugin {
 	 */
 	public function format_price( float $amount, ?string $currency = null ): string {
 		if ( $amount <= 0 ) {
-			return __( 'Free', 'membercraft' );
+			return __( 'Free', 'kmbk-member-engine' );
 		}
 
 		$symbol   = (string) $this->get_setting( 'currency_symbol', '$' );
@@ -210,7 +210,7 @@ final class Plugin {
 		$formatted = number_format( $amount, 2 );
 		$output    = ( 'after' === $position ) ? $formatted . $symbol : $symbol . $formatted;
 
-		return (string) apply_filters( 'membercraft_format_price', $output, $amount, $code );
+		return (string) apply_filters( 'kmbk_member_engine_format_price', $output, $amount, $code );
 	}
 
 	/**
@@ -221,7 +221,7 @@ final class Plugin {
 	 */
 	public function format_plan_price( object $plan ): string {
 		if ( 'free' === $plan->type || (float) $plan->price <= 0 ) {
-			return __( 'Free', 'membercraft' );
+			return __( 'Free', 'kmbk-member-engine' );
 		}
 
 		$price = $this->format_price( (float) $plan->price, (string) $plan->currency );
@@ -229,7 +229,7 @@ final class Plugin {
 		if ( 'one_time' === $plan->type ) {
 			return sprintf(
 				/* translators: %s: formatted price */
-				__( '%s one-time', 'membercraft' ),
+				__( '%s one-time', 'kmbk-member-engine' ),
 				$price
 			);
 		}
@@ -259,10 +259,10 @@ final class Plugin {
 		}
 
 		if ( $plan_slug ) {
-			$url = add_query_arg( 'mc_plan', rawurlencode( $plan_slug ), $url );
+			$url = add_query_arg( 'kmbkmb_plan', rawurlencode( $plan_slug ), $url );
 		}
 
-		return (string) apply_filters( 'membercraft_checkout_url', $url, $plan_slug );
+		return (string) apply_filters( 'kmbk_member_engine_checkout_url', $url, $plan_slug );
 	}
 
 	/**
@@ -273,7 +273,7 @@ final class Plugin {
 	public function get_pricing_url(): string {
 		$page_id = (int) $this->get_setting( 'pricing_page_id', 0 );
 		$url     = $page_id ? get_permalink( $page_id ) : home_url( '/' );
-		return (string) apply_filters( 'membercraft_pricing_url', $url ?: home_url( '/' ) );
+		return (string) apply_filters( 'kmbk_member_engine_pricing_url', $url ?: home_url( '/' ) );
 	}
 
 	/**
@@ -284,7 +284,7 @@ final class Plugin {
 	public function get_account_url(): string {
 		$page_id = (int) $this->get_setting( 'account_page_id', 0 );
 		$url     = $page_id ? get_permalink( $page_id ) : home_url( '/' );
-		return (string) apply_filters( 'membercraft_account_url', $url ?: home_url( '/' ) );
+		return (string) apply_filters( 'kmbk_member_engine_account_url', $url ?: home_url( '/' ) );
 	}
 
 	/**
@@ -295,9 +295,9 @@ final class Plugin {
 	public function get_profile_url(): string {
 		$page_id = (int) $this->get_setting( 'profile_page_id', 0 );
 		if ( $page_id && get_permalink( $page_id ) ) {
-			return (string) apply_filters( 'membercraft_profile_url', (string) get_permalink( $page_id ) );
+			return (string) apply_filters( 'kmbk_member_engine_profile_url', (string) get_permalink( $page_id ) );
 		}
-		return (string) apply_filters( 'membercraft_profile_url', $this->get_account_url() );
+		return (string) apply_filters( 'kmbk_member_engine_profile_url', $this->get_account_url() );
 	}
 
 	/**

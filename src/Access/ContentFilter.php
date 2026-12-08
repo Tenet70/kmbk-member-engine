@@ -2,15 +2,15 @@
 /**
  * Enforces Page/Post Content Restriction & Redirects.
  *
- * @package MemberCraft\Access
+ * @package KMBKMemberEngine\Access
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Access;
+namespace KMBKMemberEngine\Access;
 
-use MemberCraft\Database\PlanRepository;
-use MemberCraft\Templates\TemplateLoader;
+use KMBKMemberEngine\Database\PlanRepository;
+use KMBKMemberEngine\Templates\TemplateLoader;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -54,7 +54,7 @@ class ContentFilter {
 		// Require Login mode: logged-out visitors must log in first (returning right back here after login).
 		// Logged-in visitors without the required plan stay on page to see the upgrade/join paywall box.
 		if ( 'redirect_login' === $rule['action'] && ! is_user_logged_in() ) {
-			$login_url = membercraft()->get_login_url( (string) get_permalink( $post_id ) );
+			$login_url = kmbk_member_engine()->get_login_url( (string) get_permalink( $post_id ) );
 			wp_safe_redirect( esc_url_raw( $login_url ) );
 			exit;
 		}
@@ -63,8 +63,8 @@ class ContentFilter {
 			return;
 		}
 
-		$target = ! empty( $rule['redirect_url'] ) ? $rule['redirect_url'] : membercraft()->get_pricing_url();
-		$target = add_query_arg( 'mc_redirect_from', rawurlencode( (string) get_permalink( $post_id ) ), $target );
+		$target = ! empty( $rule['redirect_url'] ) ? $rule['redirect_url'] : kmbk_member_engine()->get_pricing_url();
+		$target = add_query_arg( 'kmbkmb_redirect_from', rawurlencode( (string) get_permalink( $post_id ) ), $target );
 
 		wp_safe_redirect( esc_url_raw( $target ) );
 		exit;
@@ -84,7 +84,7 @@ class ContentFilter {
 		}
 
 		$rule  = $this->access->get_post_restriction( (int) $post_id );
-		$style = membercraft()->get_style_settings();
+		$style = kmbk_member_engine()->get_style_settings();
 
 		$required_plans = array();
 		if ( 'plans' === $rule['access_mode'] && ! empty( $rule['plan_ids'] ) ) {
@@ -95,8 +95,8 @@ class ContentFilter {
 
 		$teaser = '';
 		if ( 'teaser' === $rule['action'] ) {
-			$words  = max( 10, (int) membercraft()->get_setting( 'default_teaser_words', 40 ) );
-			$teaser = '<div class="mc-teaser-preview"><p>' . esc_html( wp_trim_words( wp_strip_all_tags( $content ), $words, '...' ) ) . '</p></div>';
+			$words  = max( 10, (int) kmbk_member_engine()->get_setting( 'default_teaser_words', 40 ) );
+			$teaser = '<div class="kmbkmb-teaser-preview"><p>' . esc_html( wp_trim_words( wp_strip_all_tags( $content ), $words, '...' ) ) . '</p></div>';
 		}
 
 		$paywall = $this->templates->render(
@@ -108,8 +108,8 @@ class ContentFilter {
 				'login_label'    => (string) $style['login_prompt_label'],
 				'layout'         => (string) $style['paywall_layout'],
 				'plans'          => $required_plans,
-				'pricing_url'    => membercraft()->get_pricing_url(),
-				'login_url'      => membercraft()->get_login_url( (string) get_permalink( (int) $post_id ) ),
+				'pricing_url'    => kmbk_member_engine()->get_pricing_url(),
+				'login_url'      => kmbk_member_engine()->get_login_url( (string) get_permalink( (int) $post_id ) ),
 				'is_logged_in'   => is_user_logged_in(),
 				'post_id'        => (int) $post_id,
 			)

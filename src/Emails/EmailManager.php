@@ -2,14 +2,14 @@
 /**
  * Customizable Transactional Email Manager.
  *
- * @package MemberCraft\Emails
+ * @package KMBKMemberEngine\Emails
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Emails;
+namespace KMBKMemberEngine\Emails;
 
-use MemberCraft\Database\PlanRepository;
+use KMBKMemberEngine\Database\PlanRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -27,9 +27,9 @@ class EmailManager {
 	 * Subscribe to membership and payment lifecycle hooks.
 	 */
 	public function register_hooks(): void {
-		add_action( 'membercraft_membership_activated', array( $this, 'send_welcome_email' ), 10, 3 );
-		add_action( 'membercraft_membership_canceled', array( $this, 'send_cancel_email' ), 10, 3 );
-		add_action( 'membercraft_payment_completed', array( $this, 'send_receipt_email' ), 10, 2 );
+		add_action( 'kmbk_member_engine_membership_activated', array( $this, 'send_welcome_email' ), 10, 3 );
+		add_action( 'kmbk_member_engine_membership_canceled', array( $this, 'send_cancel_email' ), 10, 3 );
+		add_action( 'kmbk_member_engine_payment_completed', array( $this, 'send_receipt_email' ), 10, 2 );
 	}
 
 	/**
@@ -80,7 +80,7 @@ class EmailManager {
 			$user,
 			$plan,
 			array(
-				'{amount}'         => membercraft()->format_price( (float) $payment['amount'], (string) ( $payment['currency'] ?? 'USD' ) ),
+				'{amount}'         => kmbk_member_engine()->format_price( (float) $payment['amount'], (string) ( $payment['currency'] ?? 'USD' ) ),
 				'{transaction_id}' => (string) ( $payment['gateway_transaction_id'] ?: '#' . $payment_id ),
 			)
 		);
@@ -119,7 +119,7 @@ class EmailManager {
 	 * @return array<string, mixed>
 	 */
 	private function get_settings(): array {
-		$settings = get_option( 'membercraft_email_settings', array() );
+		$settings = get_option( 'kmbk_member_engine_email_settings', array() );
 		return is_array( $settings ) ? $settings : array();
 	}
 
@@ -139,8 +139,8 @@ class EmailManager {
 				'{user_name}'   => $user->display_name ?: $user->user_login,
 				'{user_email}'  => $user->user_email,
 				'{plan_name}'   => $plan->name,
-				'{account_url}' => membercraft()->get_account_url(),
-				'{pricing_url}' => membercraft()->get_pricing_url(),
+				'{account_url}' => kmbk_member_engine()->get_account_url(),
+				'{pricing_url}' => kmbk_member_engine()->get_pricing_url(),
 			),
 			$extra
 		);
@@ -173,7 +173,7 @@ class EmailManager {
 			$headers[] = sprintf( 'From: %s <%s>', $from_name, $from_email );
 		}
 
-		$headers = (array) apply_filters( 'membercraft_email_headers', $headers, $to, $subject );
+		$headers = (array) apply_filters( 'kmbk_member_engine_email_headers', $headers, $to, $subject );
 		wp_mail( $to, $subject, $body, $headers );
 	}
 }

@@ -1,21 +1,21 @@
 <?php
 /**
- * Zero-build Native Gutenberg Blocks for MemberCraft.
+ * Zero-build Native Gutenberg Blocks for KMBK Member Engine.
  *
  * Registers:
- *  - membercraft/pricing-table
- *  - membercraft/restricted-content (InnerBlocks partial-page paywall!)
+ *  - kmbk-member-engine/pricing-table
+ *  - kmbk-member-engine/restricted-content (InnerBlocks partial-page paywall!)
  *
- * @package MemberCraft\Frontend
+ * @package KMBKMemberEngine\Frontend
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Frontend;
+namespace KMBKMemberEngine\Frontend;
 
-use MemberCraft\Access\AccessManager;
-use MemberCraft\Database\PlanRepository;
-use MemberCraft\Templates\TemplateLoader;
+use KMBKMemberEngine\Access\AccessManager;
+use KMBKMemberEngine\Database\PlanRepository;
+use KMBKMemberEngine\Templates\TemplateLoader;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -50,10 +50,10 @@ class Blocks {
 		}
 
 		wp_register_script(
-			'membercraft-blocks',
-			MEMBERCRAFT_URL . 'assets/js/blocks.js',
+			'kmbk-member-engine-blocks',
+			KMBK_MEMBER_ENGINE_URL . 'assets/js/blocks.js',
 			array( 'wp-blocks', 'wp-element', 'wp-block-editor', 'wp-components', 'wp-i18n' ),
-			MEMBERCRAFT_VERSION,
+			KMBK_MEMBER_ENGINE_VERSION,
 			true
 		);
 
@@ -63,24 +63,24 @@ class Blocks {
 				'id'    => $plan->id,
 				'slug'  => $plan->slug,
 				'name'  => $plan->name,
-				'price' => membercraft()->format_plan_price( $plan ),
+				'price' => kmbk_member_engine()->format_plan_price( $plan ),
 			);
 		}
 
 		wp_localize_script(
-			'membercraft-blocks',
-			'MemberCraftBlocks',
+			'kmbk-member-engine-blocks',
+			'KMBKMemberEngineBlocks',
 			array(
 				'plans'   => $plans_data,
-				'iconUrl' => MEMBERCRAFT_URL . 'assets/images/icon-256x256.png',
+				'iconUrl' => KMBK_MEMBER_ENGINE_URL . 'assets/images/icon-256x256.png',
 			)
 		);
 
 		register_block_type(
-			'membercraft/pricing-table',
+			'kmbk-member-engine/pricing-table',
 			array(
-				'editor_script'   => 'membercraft-blocks',
-				'style'           => 'membercraft-frontend',
+				'editor_script'   => 'kmbk-member-engine-blocks',
+				'style'           => 'kmbk-member-engine-frontend',
 				'attributes'      => array(
 					'columns'    => array(
 						'type'    => 'number',
@@ -88,7 +88,7 @@ class Blocks {
 					),
 					'buttonText' => array(
 						'type'    => 'string',
-						'default' => __( 'Join Now', 'membercraft' ),
+						'default' => __( 'Join Now', 'kmbk-member-engine' ),
 					),
 				),
 				'render_callback' => array( $this, 'render_pricing_block' ),
@@ -96,10 +96,10 @@ class Blocks {
 		);
 
 		register_block_type(
-			'membercraft/restricted-content',
+			'kmbk-member-engine/restricted-content',
 			array(
-				'editor_script'   => 'membercraft-blocks',
-				'style'           => 'membercraft-frontend',
+				'editor_script'   => 'kmbk-member-engine-blocks',
+				'style'           => 'kmbk-member-engine-frontend',
 				'attributes'      => array(
 					'planSlugs' => array(
 						'type'    => 'string',
@@ -120,17 +120,17 @@ class Blocks {
 	}
 
 	/**
-	 * Render callback for membercraft/pricing-table.
+	 * Render callback for kmbk-member-engine/pricing-table.
 	 *
 	 * @param array<string, mixed> $attributes Block attributes.
 	 */
 	public function render_pricing_block( array $attributes ): string {
 		$columns     = max( 1, min( 4, (int) ( $attributes['columns'] ?? 3 ) ) );
-		$button_text = sanitize_text_field( (string) ( $attributes['buttonText'] ?? __( 'Join Now', 'membercraft' ) ) );
+		$button_text = sanitize_text_field( (string) ( $attributes['buttonText'] ?? __( 'Join Now', 'kmbk-member-engine' ) ) );
 
 		return do_shortcode(
 			sprintf(
-				'[membercraft_pricing columns="%d" button_text="%s"]',
+				'[kmbk_member_engine_pricing columns="%d" button_text="%s"]',
 				$columns,
 				esc_attr( $button_text )
 			)
@@ -138,7 +138,7 @@ class Blocks {
 	}
 
 	/**
-	 * Render callback for membercraft/restricted-content InnerBlocks container.
+	 * Render callback for kmbk-member-engine/restricted-content InnerBlocks container.
 	 *
 	 * @param array<string, mixed> $attributes Block attributes.
 	 * @param string               $content    Inner blocks HTML.
@@ -151,7 +151,7 @@ class Blocks {
 			return $content;
 		}
 
-		$style = membercraft()->get_style_settings();
+		$style = kmbk_member_engine()->get_style_settings();
 
 		return $this->templates->render(
 			'paywall-box.php',
@@ -162,8 +162,8 @@ class Blocks {
 				'login_label'  => (string) $style['login_prompt_label'],
 				'layout'       => (string) $style['paywall_layout'],
 				'plans'        => $this->plans->all( array( 'status' => 'active' ) ),
-				'pricing_url'  => membercraft()->get_pricing_url(),
-				'login_url'    => membercraft()->get_login_url( (string) get_permalink() ),
+				'pricing_url'  => kmbk_member_engine()->get_pricing_url(),
+				'login_url'    => kmbk_member_engine()->get_login_url( (string) get_permalink() ),
 				'is_logged_in' => is_user_logged_in(),
 				'post_id'      => (int) get_the_ID(),
 			)

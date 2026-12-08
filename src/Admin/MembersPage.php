@@ -2,15 +2,15 @@
 /**
  * Admin Members Management Page (List, Manual Assign, Approve, Cancel).
  *
- * @package MemberCraft\Admin
+ * @package KMBKMemberEngine\Admin
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Admin;
+namespace KMBKMemberEngine\Admin;
 
-use MemberCraft\Database\MembershipRepository;
-use MemberCraft\Database\PlanRepository;
+use KMBKMemberEngine\Database\MembershipRepository;
+use KMBKMemberEngine\Database\PlanRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -36,13 +36,13 @@ class MembersPage {
 
 		// Quick approve / cancel / delete links.
 		if (
-			isset( $_GET['page'], $_GET['mc_member_action'], $_GET['membership_id'], $_GET['_wpnonce'] )
-			&& 'membercraft-members' === $_GET['page']
+			isset( $_GET['page'], $_GET['kmbkmb_member_action'], $_GET['membership_id'], $_GET['_wpnonce'] )
+			&& 'kmbk-member-engine-members' === $_GET['page']
 		) {
 			$id     = absint( $_GET['membership_id'] );
-			$action = sanitize_key( (string) wp_unslash( $_GET['mc_member_action'] ) );
+			$action = sanitize_key( (string) wp_unslash( $_GET['kmbkmb_member_action'] ) );
 
-			if ( wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'mc_member_' . $action . '_' . $id ) ) {
+			if ( wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'kmbkmb_member_' . $action . '_' . $id ) ) {
 				if ( 'activate' === $action ) {
 					$this->memberships->activate( $id );
 				} elseif ( 'cancel' === $action ) {
@@ -50,14 +50,14 @@ class MembersPage {
 				} elseif ( 'delete' === $action ) {
 					$this->memberships->delete( $id );
 				}
-				wp_safe_redirect( add_query_arg( array( 'page' => 'membercraft-members', 'mc_msg' => 'updated' ), admin_url( 'admin.php' ) ) );
+				wp_safe_redirect( add_query_arg( array( 'page' => 'kmbk-member-engine-members', 'kmbkmb_msg' => 'updated' ), admin_url( 'admin.php' ) ) );
 				exit;
 			}
 		}
 
 		// Manual assignment POST.
-		if ( ! empty( $_POST['mc_assign_member_nonce'] ) ) {
-			if ( wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['mc_assign_member_nonce'] ) ), 'mc_assign_member' ) ) {
+		if ( ! empty( $_POST['kmbkmb_assign_member_nonce'] ) ) {
+			if ( wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['kmbkmb_assign_member_nonce'] ) ), 'kmbkmb_assign_member' ) ) {
 				$email   = sanitize_email( (string) wp_unslash( $_POST['user_email'] ?? '' ) );
 				$plan_id = absint( $_POST['plan_id'] ?? 0 );
 				$status  = sanitize_key( (string) wp_unslash( $_POST['status'] ?? 'active' ) );
@@ -72,10 +72,10 @@ class MembersPage {
 							'gateway' => 'manual',
 						)
 					);
-					wp_safe_redirect( add_query_arg( array( 'page' => 'membercraft-members', 'mc_msg' => 'assigned' ), admin_url( 'admin.php' ) ) );
+					wp_safe_redirect( add_query_arg( array( 'page' => 'kmbk-member-engine-members', 'kmbkmb_msg' => 'assigned' ), admin_url( 'admin.php' ) ) );
 					exit;
 				}
-				wp_safe_redirect( add_query_arg( array( 'page' => 'membercraft-members', 'mc_msg' => 'not_found' ), admin_url( 'admin.php' ) ) );
+				wp_safe_redirect( add_query_arg( array( 'page' => 'kmbk-member-engine-members', 'kmbkmb_msg' => 'not_found' ), admin_url( 'admin.php' ) ) );
 				exit;
 			}
 		}
@@ -89,53 +89,53 @@ class MembersPage {
 			$plans_by_id[ $p->id ] = $p;
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$msg = sanitize_key( (string) wp_unslash( $_GET['mc_msg'] ?? '' ) );
+		$msg = sanitize_key( (string) wp_unslash( $_GET['kmbkmb_msg'] ?? '' ) );
 		?>
-		<div class="wrap mc-admin-wrap">
-			<?php AdminMenu::render_brand_header( __( 'Members', 'membercraft' ) ); ?>
+		<div class="wrap kmbkmb-admin-wrap">
+			<?php AdminMenu::render_brand_header( __( 'Members', 'kmbk-member-engine' ) ); ?>
 
 			<?php if ( 'updated' === $msg ) : ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Membership updated.', 'membercraft' ); ?></p></div>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Membership updated.', 'kmbk-member-engine' ); ?></p></div>
 			<?php elseif ( 'assigned' === $msg ) : ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Membership manually assigned.', 'membercraft' ); ?></p></div>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Membership manually assigned.', 'kmbk-member-engine' ); ?></p></div>
 			<?php elseif ( 'not_found' === $msg ) : ?>
-				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'No WordPress user found with that email address.', 'membercraft' ); ?></p></div>
+				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'No WordPress user found with that email address.', 'kmbk-member-engine' ); ?></p></div>
 			<?php endif; ?>
 
-			<div class="mc-admin-panel" style="margin-bottom:20px;">
-				<h2><?php esc_html_e( 'Manually Assign Membership', 'membercraft' ); ?></h2>
-				<form method="post" class="mc-inline-form">
-					<?php wp_nonce_field( 'mc_assign_member', 'mc_assign_member_nonce' ); ?>
-					<input type="email" name="user_email" placeholder="<?php esc_attr_e( 'Existing WP user email', 'membercraft' ); ?>" required />
+			<div class="kmbkmb-admin-panel" style="margin-bottom:20px;">
+				<h2><?php esc_html_e( 'Manually Assign Membership', 'kmbk-member-engine' ); ?></h2>
+				<form method="post" class="kmbkmb-inline-form">
+					<?php wp_nonce_field( 'kmbkmb_assign_member', 'kmbkmb_assign_member_nonce' ); ?>
+					<input type="email" name="user_email" placeholder="<?php esc_attr_e( 'Existing WP user email', 'kmbk-member-engine' ); ?>" required />
 					<select name="plan_id" required>
-						<option value=""><?php esc_html_e( 'Select Plan', 'membercraft' ); ?></option>
+						<option value=""><?php esc_html_e( 'Select Plan', 'kmbk-member-engine' ); ?></option>
 						<?php foreach ( $plans as $p ) : ?>
 							<option value="<?php echo esc_attr( (string) $p->id ); ?>"><?php echo esc_html( $p->name ); ?></option>
 						<?php endforeach; ?>
 					</select>
 					<select name="status">
-						<option value="active"><?php esc_html_e( 'Active', 'membercraft' ); ?></option>
-						<option value="pending"><?php esc_html_e( 'Pending', 'membercraft' ); ?></option>
-						<option value="trialing"><?php esc_html_e( 'Trialing', 'membercraft' ); ?></option>
+						<option value="active"><?php esc_html_e( 'Active', 'kmbk-member-engine' ); ?></option>
+						<option value="pending"><?php esc_html_e( 'Pending', 'kmbk-member-engine' ); ?></option>
+						<option value="trialing"><?php esc_html_e( 'Trialing', 'kmbk-member-engine' ); ?></option>
 					</select>
-					<button type="submit" class="button button-primary"><?php esc_html_e( 'Assign Member', 'membercraft' ); ?></button>
+					<button type="submit" class="button button-primary"><?php esc_html_e( 'Assign Member', 'kmbk-member-engine' ); ?></button>
 				</form>
 			</div>
 
 			<table class="wp-list-table widefat fixed striped">
 				<thead>
 					<tr>
-						<th><?php esc_html_e( 'Member', 'membercraft' ); ?></th>
-						<th><?php esc_html_e( 'Plan', 'membercraft' ); ?></th>
-						<th><?php esc_html_e( 'Status', 'membercraft' ); ?></th>
-						<th><?php esc_html_e( 'Gateway', 'membercraft' ); ?></th>
-						<th><?php esc_html_e( 'Started', 'membercraft' ); ?></th>
-						<th><?php esc_html_e( 'Actions', 'membercraft' ); ?></th>
+						<th><?php esc_html_e( 'Member', 'kmbk-member-engine' ); ?></th>
+						<th><?php esc_html_e( 'Plan', 'kmbk-member-engine' ); ?></th>
+						<th><?php esc_html_e( 'Status', 'kmbk-member-engine' ); ?></th>
+						<th><?php esc_html_e( 'Gateway', 'kmbk-member-engine' ); ?></th>
+						<th><?php esc_html_e( 'Started', 'kmbk-member-engine' ); ?></th>
+						<th><?php esc_html_e( 'Actions', 'kmbk-member-engine' ); ?></th>
 					</tr>
 				</thead>
 				<tbody>
 					<?php if ( empty( $memberships ) ) : ?>
-						<tr><td colspan="6"><?php esc_html_e( 'No members yet.', 'membercraft' ); ?></td></tr>
+						<tr><td colspan="6"><?php esc_html_e( 'No members yet.', 'kmbk-member-engine' ); ?></td></tr>
 					<?php else : ?>
 						<?php foreach ( $memberships as $m ) : ?>
 							<?php
@@ -152,22 +152,22 @@ class MembersPage {
 									<?php endif; ?>
 								</td>
 								<td><?php echo esc_html( $plan ? $plan->name : '#' . $m->plan_id ); ?></td>
-								<td><span class="mc-status mc-status--<?php echo esc_attr( sanitize_html_class( (string) $m->status ) ); ?>"><?php echo esc_html( ucfirst( str_replace( '_', ' ', (string) $m->status ) ) ); ?></span></td>
+								<td><span class="kmbkmb-status kmbkmb-status--<?php echo esc_attr( sanitize_html_class( (string) $m->status ) ); ?>"><?php echo esc_html( ucfirst( str_replace( '_', ' ', (string) $m->status ) ) ); ?></span></td>
 								<td><?php echo esc_html( ucfirst( (string) $m->gateway ) ); ?></td>
 								<td><?php echo $m->started_at ? esc_html( wp_date( get_option( 'date_format' ), strtotime( (string) $m->started_at ) ) ) : '&mdash;'; ?></td>
 								<td>
 									<?php if ( 'active' !== $m->status ) : ?>
-										<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=membercraft-members&mc_member_action=activate&membership_id=' . $m->id ), 'mc_member_activate_' . $m->id ) ); ?>">
-											<?php esc_html_e( 'Activate', 'membercraft' ); ?>
+										<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=kmbk-member-engine-members&kmbkmb_member_action=activate&membership_id=' . $m->id ), 'kmbkmb_member_activate_' . $m->id ) ); ?>">
+											<?php esc_html_e( 'Activate', 'kmbk-member-engine' ); ?>
 										</a> |
 									<?php endif; ?>
 									<?php if ( 'canceled' !== $m->status ) : ?>
-										<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=membercraft-members&mc_member_action=cancel&membership_id=' . $m->id ), 'mc_member_cancel_' . $m->id ) ); ?>">
-											<?php esc_html_e( 'Cancel', 'membercraft' ); ?>
+										<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=kmbk-member-engine-members&kmbkmb_member_action=cancel&membership_id=' . $m->id ), 'kmbkmb_member_cancel_' . $m->id ) ); ?>">
+											<?php esc_html_e( 'Cancel', 'kmbk-member-engine' ); ?>
 										</a> |
 									<?php endif; ?>
-									<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=membercraft-members&mc_member_action=delete&membership_id=' . $m->id ), 'mc_member_delete_' . $m->id ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Delete this membership record?', 'membercraft' ) ); ?>');" style="color:#b91c1c;">
-										<?php esc_html_e( 'Delete', 'membercraft' ); ?>
+									<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin.php?page=kmbk-member-engine-members&kmbkmb_member_action=delete&membership_id=' . $m->id ), 'kmbkmb_member_delete_' . $m->id ) ); ?>" onclick="return confirm('<?php echo esc_js( __( 'Delete this membership record?', 'kmbk-member-engine' ) ); ?>');" style="color:#b91c1c;">
+										<?php esc_html_e( 'Delete', 'kmbk-member-engine' ); ?>
 									</a>
 								</td>
 							</tr>

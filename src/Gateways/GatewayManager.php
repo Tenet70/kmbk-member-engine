@@ -2,16 +2,16 @@
 /**
  * Registry and Manager for Payment Gateways.
  *
- * @package MemberCraft\Gateways
+ * @package KMBKMemberEngine\Gateways
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Gateways;
+namespace KMBKMemberEngine\Gateways;
 
-use MemberCraft\Database\MembershipRepository;
-use MemberCraft\Database\PaymentRepository;
-use MemberCraft\Database\PlanRepository;
+use KMBKMemberEngine\Database\MembershipRepository;
+use KMBKMemberEngine\Database\PaymentRepository;
+use KMBKMemberEngine\Database\PlanRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -37,7 +37,7 @@ class GatewayManager {
 		);
 
 		/**
-		 * Allow MemberCraft Pro and third-party extensions to register additional payment gateways
+		 * Allow KMBK Member Engine Pro and third-party extensions to register additional payment gateways
 		 * (e.g. PayPal, Square).
 		 *
 		 * @param GatewayInterface[]   $defaults    Built-in gateway instances.
@@ -45,7 +45,7 @@ class GatewayManager {
 		 * @param MembershipRepository $memberships Membership repository.
 		 * @param PaymentRepository    $payments    Payment repository.
 		 */
-		$registered = (array) apply_filters( 'membercraft_register_gateways', $defaults, $plans, $memberships, $payments );
+		$registered = (array) apply_filters( 'kmbk_member_engine_register_gateways', $defaults, $plans, $memberships, $payments );
 
 		foreach ( $registered as $gateway ) {
 			if ( $gateway instanceof GatewayInterface ) {

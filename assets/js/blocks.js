@@ -1,9 +1,9 @@
 /**
- * Zero-build Native Gutenberg Blocks for MemberCraft.
+ * Zero-build Native Gutenberg Blocks for KMBK Member Engine.
  *
  * Registers:
- *  - membercraft/pricing-table
- *  - membercraft/restricted-content
+ *  - kmbk-member-engine/pricing-table
+ *  - kmbk-member-engine/restricted-content
  */
 (function (blocks, element, blockEditor, components, i18n) {
 	'use strict';
@@ -18,9 +18,9 @@
 	var TextareaControl = components.TextareaControl;
 
 	// 1. Pricing Table Block.
-	blocks.registerBlockType('membercraft/pricing-table', {
-		title: __('MemberCraft Pricing Table', 'membercraft'),
-		description: __('Display your active free and paid membership plans.', 'membercraft'),
+	blocks.registerBlockType('kmbk-member-engine/pricing-table', {
+		title: __('KMBK Member Engine Pricing Table', 'kmbk-member-engine'),
+		description: __('Display your active free and paid membership plans.', 'kmbk-member-engine'),
 		icon: 'groups',
 		category: 'widgets',
 		attributes: {
@@ -29,8 +29,8 @@
 		},
 		edit: function (props) {
 			var attrs = props.attributes;
-			var plans = (window.MemberCraftBlocks && window.MemberCraftBlocks.plans) || [];
-			var iconUrl = (window.MemberCraftBlocks && window.MemberCraftBlocks.iconUrl) || '';
+			var plans = (window.KMBKMemberEngineBlocks && window.KMBKMemberEngineBlocks.plans) || [];
+			var iconUrl = (window.KMBKMemberEngineBlocks && window.KMBKMemberEngineBlocks.iconUrl) || '';
 
 			return el(
 				element.Fragment,
@@ -40,16 +40,16 @@
 					null,
 					el(
 						PanelBody,
-						{ title: __('Pricing Table Settings', 'membercraft'), initialOpen: true },
+						{ title: __('Pricing Table Settings', 'kmbk-member-engine'), initialOpen: true },
 						el(RangeControl, {
-							label: __('Columns', 'membercraft'),
+							label: __('Columns', 'kmbk-member-engine'),
 							value: attrs.columns,
 							min: 1,
 							max: 4,
 							onChange: function (val) { props.setAttributes({ columns: val }); }
 						}),
 						el(TextControl, {
-							label: __('Join Button Label', 'membercraft'),
+							label: __('Join Button Label', 'kmbk-member-engine'),
 							value: attrs.buttonText,
 							onChange: function (val) { props.setAttributes({ buttonText: val }); }
 						})
@@ -68,16 +68,16 @@
 					},
 					iconUrl ? el('img', {
 						src: iconUrl,
-						alt: 'MemberCraft',
+						alt: 'KMBK Member Engine',
 						style: { width: '128px', height: '128px', borderRadius: '20px', display: 'block', margin: '0 auto 12px' }
 					}) : null,
-					el('strong', null, __('MemberCraft Pricing Table', 'membercraft')),
+					el('strong', null, __('KMBK Member Engine Pricing Table', 'kmbk-member-engine')),
 					el(
 						'p',
 						{ style: { color: '#6b7280', margin: '8px 0 0' } },
 						plans.length
 							? plans.map(function (p) { return p.name + ' (' + p.price + ')'; }).join(' • ')
-							: __('No active plans yet — create plans under MemberCraft → Plans.', 'membercraft')
+							: __('No active plans yet — create plans under KMBK Member Engine → Plans.', 'kmbk-member-engine')
 					)
 				)
 			);
@@ -88,9 +88,9 @@
 	});
 
 	// 2. Restricted Content Container Block (InnerBlocks).
-	blocks.registerBlockType('membercraft/restricted-content', {
-		title: __('MemberCraft Restricted Content', 'membercraft'),
-		description: __('Restrict any nested blocks inside this container to active members.', 'membercraft'),
+	blocks.registerBlockType('kmbk-member-engine/restricted-content', {
+		title: __('KMBK Member Engine Restricted Content', 'kmbk-member-engine'),
+		description: __('Restrict any nested blocks inside this container to active members.', 'kmbk-member-engine'),
 		icon: 'lock',
 		category: 'widgets',
 		attributes: {
@@ -100,7 +100,7 @@
 		},
 		edit: function (props) {
 			var attrs = props.attributes;
-			var iconUrl = (window.MemberCraftBlocks && window.MemberCraftBlocks.iconUrl) || '';
+			var iconUrl = (window.KMBKMemberEngineBlocks && window.KMBKMemberEngineBlocks.iconUrl) || '';
 			return el(
 				element.Fragment,
 				null,
@@ -109,20 +109,20 @@
 					null,
 					el(
 						PanelBody,
-						{ title: __('Access Restriction Rules', 'membercraft'), initialOpen: true },
+						{ title: __('Access Restriction Rules', 'kmbk-member-engine'), initialOpen: true },
 						el(TextControl, {
-							label: __('Required Plan Slugs (comma-separated)', 'membercraft'),
-							help: __('Leave blank to allow any active member.', 'membercraft'),
+							label: __('Required Plan Slugs (comma-separated)', 'kmbk-member-engine'),
+							help: __('Leave blank to allow any active member.', 'kmbk-member-engine'),
 							value: attrs.planSlugs,
 							onChange: function (val) { props.setAttributes({ planSlugs: val }); }
 						}),
 						el(TextControl, {
-							label: __('Custom Paywall Heading (optional)', 'membercraft'),
+							label: __('Custom Paywall Heading (optional)', 'kmbk-member-engine'),
 							value: attrs.heading,
 							onChange: function (val) { props.setAttributes({ heading: val }); }
 						}),
 						el(TextareaControl, {
-							label: __('Custom Paywall Message (optional)', 'membercraft'),
+							label: __('Custom Paywall Message (optional)', 'kmbk-member-engine'),
 							value: attrs.message,
 							onChange: function (val) { props.setAttributes({ message: val }); }
 						})
@@ -141,10 +141,10 @@
 					el(
 						'div',
 						{ style: { display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 700, color: '#4f46e5', marginBottom: '10px' } },
-						iconUrl ? el('img', { src: iconUrl, alt: 'MemberCraft', style: { width: '36px', height: '36px', borderRadius: '8px' } }) : null,
+						iconUrl ? el('img', { src: iconUrl, alt: 'KMBK Member Engine', style: { width: '36px', height: '36px', borderRadius: '8px' } }) : null,
 						attrs.planSlugs
-							? __('Members-Only Block (Plans: ', 'membercraft') + attrs.planSlugs + ')'
-							: __('Members-Only Block (Any Active Member)', 'membercraft')
+							? __('Members-Only Block (Plans: ', 'kmbk-member-engine') + attrs.planSlugs + ')'
+							: __('Members-Only Block (Any Active Member)', 'kmbk-member-engine')
 					),
 					el(InnerBlocks, null)
 				)

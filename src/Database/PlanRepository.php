@@ -2,12 +2,12 @@
 /**
  * Repository for Membership Plans.
  *
- * @package MemberCraft\Database
+ * @package KMBKMemberEngine\Database
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Database;
+namespace KMBKMemberEngine\Database;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -20,7 +20,7 @@ class PlanRepository {
 	 */
 	private function table(): string {
 		global $wpdb;
-		return $wpdb->prefix . 'mc_plans';
+		return $wpdb->prefix . 'kmbkmb_plans';
 	}
 
 	/**
@@ -137,12 +137,12 @@ class PlanRepository {
 		$result = $wpdb->insert( $this->table(), $prepared );
 
 		if ( false === $result ) {
-			return new \WP_Error( 'mc_db_error', __( 'Could not create membership plan.', 'membercraft' ) );
+			return new \WP_Error( 'kmbkmb_db_error', __( 'Could not create membership plan.', 'kmbk-member-engine' ) );
 		}
 
 		$plan_id = (int) $wpdb->insert_id;
 
-		do_action( 'membercraft_plan_created', $plan_id, $prepared );
+		do_action( 'kmbk_member_engine_plan_created', $plan_id, $prepared );
 
 		return $plan_id;
 	}
@@ -159,7 +159,7 @@ class PlanRepository {
 
 		$existing = $this->find( $id );
 		if ( ! $existing ) {
-			return new \WP_Error( 'mc_not_found', __( 'Membership plan not found.', 'membercraft' ) );
+			return new \WP_Error( 'kmbkmb_not_found', __( 'Membership plan not found.', 'kmbk-member-engine' ) );
 		}
 
 		$prepared = $this->sanitize_plan_data( $data, $existing );
@@ -181,10 +181,10 @@ class PlanRepository {
 		);
 
 		if ( false === $updated ) {
-			return new \WP_Error( 'mc_db_error', __( 'Could not update membership plan.', 'membercraft' ) );
+			return new \WP_Error( 'kmbkmb_db_error', __( 'Could not update membership plan.', 'kmbk-member-engine' ) );
 		}
 
-		do_action( 'membercraft_plan_updated', $id, $prepared );
+		do_action( 'kmbk_member_engine_plan_updated', $id, $prepared );
 
 		return true;
 	}
@@ -229,7 +229,7 @@ class PlanRepository {
 		$deleted = false !== $wpdb->delete( $this->table(), array( 'id' => $id ), array( '%d' ) );
 
 		if ( $deleted ) {
-			do_action( 'membercraft_plan_deleted', $id );
+			do_action( 'kmbk_member_engine_plan_deleted', $id );
 		}
 
 		return $deleted;
@@ -268,7 +268,7 @@ class PlanRepository {
 	private function sanitize_plan_data( array $data, ?object $existing = null ) {
 		$name = isset( $data['name'] ) ? sanitize_text_field( (string) $data['name'] ) : ( $existing ? $existing->name : '' );
 		if ( '' === $name ) {
-			return new \WP_Error( 'mc_missing_name', __( 'Plan name is required.', 'membercraft' ) );
+			return new \WP_Error( 'kmbkmb_missing_name', __( 'Plan name is required.', 'kmbk-member-engine' ) );
 		}
 
 		$raw_slug = ! empty( $data['slug'] ) ? (string) $data['slug'] : $name;
@@ -317,7 +317,7 @@ class PlanRepository {
 			'is_featured'            => ! empty( $data['is_featured'] ) ? 1 : 0,
 			'type'                   => $type,
 			'price'                  => number_format( $price, 2, '.', '' ),
-			'currency'               => strtoupper( sanitize_text_field( (string) ( $data['currency'] ?? ( $existing ? $existing->currency : membercraft()->get_setting( 'currency', 'USD' ) ) ) ) ),
+			'currency'               => strtoupper( sanitize_text_field( (string) ( $data['currency'] ?? ( $existing ? $existing->currency : kmbk_member_engine()->get_setting( 'currency', 'USD' ) ) ) ) ),
 			'billing_interval'       => $interval,
 			'billing_interval_count' => max( 1, (int) ( $data['billing_interval_count'] ?? ( $existing ? $existing->billing_interval_count : 1 ) ) ),
 			'trial_days'             => max( 0, (int) ( $data['trial_days'] ?? ( $existing ? $existing->trial_days : 0 ) ) ),

@@ -2,12 +2,12 @@
 /**
  * Free Membership Gateway (instant activation or optional manual approval).
  *
- * @package MemberCraft\Gateways
+ * @package KMBKMemberEngine\Gateways
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Gateways;
+namespace KMBKMemberEngine\Gateways;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -20,11 +20,11 @@ class FreeGateway extends AbstractGateway {
 	}
 
 	public function get_label(): string {
-		return __( 'Free Membership', 'membercraft' );
+		return __( 'Free Membership', 'kmbk-member-engine' );
 	}
 
 	public function get_description(): string {
-		return __( 'Allows visitors to join free membership tiers with instant access or manual admin approval.', 'membercraft' );
+		return __( 'Allows visitors to join free membership tiers with instant access or manual admin approval.', 'kmbk-member-engine' );
 	}
 
 	public function supports_paid(): bool {
@@ -42,15 +42,15 @@ class FreeGateway extends AbstractGateway {
 	public function get_settings_fields(): array {
 		return array(
 			'enabled'          => array(
-				'label'   => __( 'Enable Free Memberships', 'membercraft' ),
+				'label'   => __( 'Enable Free Memberships', 'kmbk-member-engine' ),
 				'type'    => 'checkbox',
 				'default' => 1,
 			),
 			'require_approval' => array(
-				'label'       => __( 'Require Admin Approval', 'membercraft' ),
+				'label'       => __( 'Require Admin Approval', 'kmbk-member-engine' ),
 				'type'        => 'checkbox',
 				'default'     => 0,
-				'description' => __( 'If checked, new free signups start in "Pending" status until approved in WP Admin.', 'membercraft' ),
+				'description' => __( 'If checked, new free signups start in "Pending" status until approved in WP Admin.', 'kmbk-member-engine' ),
 			),
 		);
 	}

@@ -2,16 +2,16 @@
 /**
  * Handles Membership Join / Checkout, Login, Account Cancellation & Portal Actions.
  *
- * @package MemberCraft\Frontend
+ * @package KMBKMemberEngine\Frontend
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Frontend;
+namespace KMBKMemberEngine\Frontend;
 
-use MemberCraft\Database\MembershipRepository;
-use MemberCraft\Database\PlanRepository;
-use MemberCraft\Gateways\GatewayManager;
+use KMBKMemberEngine\Database\MembershipRepository;
+use KMBKMemberEngine\Database\PlanRepository;
+use KMBKMemberEngine\Gateways\GatewayManager;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -79,7 +79,7 @@ class CheckoutHandler {
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce is verified inside each action handler.
-		$action = isset( $_POST['mc_action'] ) ? sanitize_key( wp_unslash( $_POST['mc_action'] ) ) : '';
+		$action = isset( $_POST['kmbkmb_action'] ) ? sanitize_key( wp_unslash( $_POST['kmbkmb_action'] ) ) : '';
 		if ( '' === $action ) {
 			return;
 		}
@@ -107,16 +107,16 @@ class CheckoutHandler {
 	 * Process Join / Checkout submission (supports logged-out registration + free/Stripe/PayPal/Square).
 	 */
 	private function handle_checkout(): void {
-		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['mc_checkout_nonce'] ?? '' ) ), 'mc_checkout' ) ) {
-			self::$errors[] = __( 'Security verification failed. Please refresh and try again.', 'membercraft' );
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['kmbkmb_checkout_nonce'] ?? '' ) ), 'kmbkmb_checkout' ) ) {
+			self::$errors[] = __( 'Security verification failed. Please refresh and try again.', 'kmbk-member-engine' );
 			return;
 		}
 
-		$plan_id = absint( $_POST['mc_plan_id'] ?? 0 );
+		$plan_id = absint( $_POST['kmbkmb_plan_id'] ?? 0 );
 		$plan    = $plan_id ? $this->plans->find( $plan_id ) : null;
 
 		if ( ! $plan || 'active' !== $plan->status ) {
-			self::$errors[] = __( 'The selected membership plan is unavailable.', 'membercraft' );
+			self::$errors[] = __( 'The selected membership plan is unavailable.', 'kmbk-member-engine' );
 			return;
 		}
 
@@ -135,12 +135,12 @@ class CheckoutHandler {
 		if ( $is_free ) {
 			$gateway_id = 'free';
 		} else {
-			$gateway_id = sanitize_key( (string) wp_unslash( $_POST['mc_gateway'] ?? '' ) );
+			$gateway_id = sanitize_key( (string) wp_unslash( $_POST['kmbkmb_gateway'] ?? '' ) );
 		}
 
 		$gateway = $this->gateways->get( $gateway_id );
 		if ( ! $gateway || ! $gateway->is_enabled() || ! $gateway->is_configured() ) {
-			self::$errors[] = __( 'Please select a valid payment method.', 'membercraft' );
+			self::$errors[] = __( 'Please select a valid payment method.', 'kmbk-member-engine' );
 			return;
 		}
 
@@ -165,7 +165,7 @@ class CheckoutHandler {
 			$user,
 			$membership_id,
 			array(
-				'cancel_url' => membercraft()->get_checkout_url( $plan->slug ),
+				'cancel_url' => kmbk_member_engine()->get_checkout_url( $plan->slug ),
 			)
 		);
 
@@ -182,7 +182,7 @@ class CheckoutHandler {
 			exit;
 		}
 
-		self::$notices[] = __( 'Your membership is ready!', 'membercraft' );
+		self::$notices[] = __( 'Your membership is ready!', 'kmbk-member-engine' );
 	}
 
 	/**
@@ -191,20 +191,20 @@ class CheckoutHandler {
 	 * @return \WP_User|\WP_Error
 	 */
 	private function register_or_authenticate_user() {
-		$email    = sanitize_email( (string) wp_unslash( $_POST['mc_email'] ?? '' ) );
-		$name     = sanitize_text_field( (string) wp_unslash( $_POST['mc_name'] ?? '' ) );
-		$password = (string) wp_unslash( $_POST['mc_password'] ?? '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$email    = sanitize_email( (string) wp_unslash( $_POST['kmbkmb_email'] ?? '' ) );
+		$name     = sanitize_text_field( (string) wp_unslash( $_POST['kmbkmb_name'] ?? '' ) );
+		$password = (string) wp_unslash( $_POST['kmbkmb_password'] ?? '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
 		if ( ! is_email( $email ) ) {
-			return new \WP_Error( 'mc_invalid_email', __( 'Please enter a valid email address.', 'membercraft' ) );
+			return new \WP_Error( 'kmbkmb_invalid_email', __( 'Please enter a valid email address.', 'kmbk-member-engine' ) );
 		}
 
 		if ( strlen( $password ) < 8 ) {
-			return new \WP_Error( 'mc_weak_password', __( 'Password must be at least 8 characters long.', 'membercraft' ) );
+			return new \WP_Error( 'kmbkmb_weak_password', __( 'Password must be at least 8 characters long.', 'kmbk-member-engine' ) );
 		}
 
 		if ( email_exists( $email ) ) {
-			return new \WP_Error( 'mc_email_exists', __( 'An account with that email already exists. Please log in first.', 'membercraft' ) );
+			return new \WP_Error( 'kmbkmb_email_exists', __( 'An account with that email already exists. Please log in first.', 'kmbk-member-engine' ) );
 		}
 
 		$username = sanitize_user( current( explode( '@', $email ) ), true );
@@ -238,14 +238,14 @@ class CheckoutHandler {
 		wp_set_auth_cookie( $user_id, true );
 
 		$user = get_userdata( $user_id );
-		return $user instanceof \WP_User ? $user : new \WP_Error( 'mc_user_error', __( 'Unable to load new user account.', 'membercraft' ) );
+		return $user instanceof \WP_User ? $user : new \WP_Error( 'kmbkmb_user_error', __( 'Unable to load new user account.', 'kmbk-member-engine' ) );
 	}
 
 	/**
 	 * Persist admin-configured custom signup fields to user meta.
 	 */
 	private function save_custom_fields( int $user_id ): void {
-		$fields = get_option( 'membercraft_custom_fields', array() );
+		$fields = get_option( 'kmbk_member_engine_custom_fields', array() );
 		if ( ! is_array( $fields ) || empty( $fields ) ) {
 			return;
 		}
@@ -256,7 +256,7 @@ class CheckoutHandler {
 				continue;
 			}
 
-			$post_key = 'mc_field_' . $key;
+			$post_key = 'kmbkmb_field_' . $key;
 			if ( isset( $_POST[ $post_key ] ) ) {
 				$value = sanitize_text_field( (string) wp_unslash( $_POST[ $post_key ] ) );
 				update_user_meta( $user_id, '_mc_field_' . $key, $value );
@@ -265,17 +265,17 @@ class CheckoutHandler {
 	}
 
 	/**
-	 * Handle branded [membercraft_login] form submission.
+	 * Handle branded [kmbk_member_engine_login] form submission.
 	 */
 	private function handle_login(): void {
-		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['mc_login_nonce'] ?? '' ) ), 'mc_login' ) ) {
-			self::$errors[] = __( 'Security verification failed. Please try again.', 'membercraft' );
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['kmbkmb_login_nonce'] ?? '' ) ), 'kmbkmb_login' ) ) {
+			self::$errors[] = __( 'Security verification failed. Please try again.', 'kmbk-member-engine' );
 			return;
 		}
 
-		$login    = sanitize_text_field( (string) wp_unslash( $_POST['mc_user_login'] ?? '' ) );
-		$password = (string) wp_unslash( $_POST['mc_user_pass'] ?? '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		$remember = ! empty( $_POST['mc_remember'] );
+		$login    = sanitize_text_field( (string) wp_unslash( $_POST['kmbkmb_user_login'] ?? '' ) );
+		$password = (string) wp_unslash( $_POST['kmbkmb_user_pass'] ?? '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$remember = ! empty( $_POST['kmbkmb_remember'] );
 
 		$user = wp_signon(
 			array(
@@ -291,9 +291,9 @@ class CheckoutHandler {
 			return;
 		}
 
-		$redirect = esc_url_raw( (string) wp_unslash( $_POST['mc_redirect_to'] ?? '' ) );
+		$redirect = esc_url_raw( (string) wp_unslash( $_POST['kmbkmb_redirect_to'] ?? '' ) );
 		if ( '' === $redirect ) {
-			$redirect = membercraft()->get_account_url();
+			$redirect = kmbk_member_engine()->get_account_url();
 		}
 
 		wp_safe_redirect( $redirect );
@@ -301,23 +301,23 @@ class CheckoutHandler {
 	}
 
 	/**
-	 * Handle member self-service cancellation from [membercraft_account].
+	 * Handle member self-service cancellation from [kmbk_member_engine_account].
 	 */
 	private function handle_cancel_membership(): void {
 		if ( ! is_user_logged_in() ) {
 			return;
 		}
 
-		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['mc_account_nonce'] ?? '' ) ), 'mc_account_action' ) ) {
-			self::$errors[] = __( 'Invalid request.', 'membercraft' );
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['kmbkmb_account_nonce'] ?? '' ) ), 'kmbkmb_account_action' ) ) {
+			self::$errors[] = __( 'Invalid request.', 'kmbk-member-engine' );
 			return;
 		}
 
-		$membership_id = absint( $_POST['mc_membership_id'] ?? 0 );
+		$membership_id = absint( $_POST['kmbkmb_membership_id'] ?? 0 );
 		$membership    = $membership_id ? $this->memberships->find( $membership_id ) : null;
 
 		if ( ! $membership || (int) $membership->user_id !== get_current_user_id() ) {
-			self::$errors[] = __( 'Membership not found.', 'membercraft' );
+			self::$errors[] = __( 'Membership not found.', 'kmbk-member-engine' );
 			return;
 		}
 
@@ -332,7 +332,7 @@ class CheckoutHandler {
 			$this->memberships->cancel( $membership->id );
 		}
 
-		self::$notices[] = __( 'Your membership has been canceled.', 'membercraft' );
+		self::$notices[] = __( 'Your membership has been canceled.', 'kmbk-member-engine' );
 	}
 
 	/**
@@ -343,11 +343,11 @@ class CheckoutHandler {
 			return;
 		}
 
-		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['mc_account_nonce'] ?? '' ) ), 'mc_account_action' ) ) {
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['kmbkmb_account_nonce'] ?? '' ) ), 'kmbkmb_account_action' ) ) {
 			return;
 		}
 
-		$membership_id = absint( $_POST['mc_membership_id'] ?? 0 );
+		$membership_id = absint( $_POST['kmbkmb_membership_id'] ?? 0 );
 		$membership    = $membership_id ? $this->memberships->find( $membership_id ) : null;
 
 		if ( ! $membership || (int) $membership->user_id !== get_current_user_id() ) {
@@ -363,7 +363,7 @@ class CheckoutHandler {
 		if ( is_wp_error( $portal_url ) || '' === $portal_url ) {
 			self::$errors[] = is_wp_error( $portal_url )
 				? $portal_url->get_error_message()
-				: __( 'Billing portal is not available for this membership.', 'membercraft' );
+				: __( 'Billing portal is not available for this membership.', 'kmbk-member-engine' );
 			return;
 		}
 

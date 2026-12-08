@@ -1,13 +1,13 @@
 <?php
 /**
- * Database schema manager for MemberCraft custom tables.
+ * Database schema manager for KMBK Member Engine custom tables.
  *
- * @package MemberCraft\Database
+ * @package KMBKMemberEngine\Database
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Database;
+namespace KMBKMemberEngine\Database;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -25,9 +25,9 @@ final class Schema {
 
 		$charset_collate = $wpdb->get_charset_collate();
 
-		$plans_table       = $wpdb->prefix . 'mc_plans';
-		$memberships_table = $wpdb->prefix . 'mc_memberships';
-		$payments_table    = $wpdb->prefix . 'mc_payments';
+		$plans_table       = $wpdb->prefix . 'kmbkmb_plans';
+		$memberships_table = $wpdb->prefix . 'kmbkmb_memberships';
+		$payments_table    = $wpdb->prefix . 'kmbkmb_payments';
 
 		$sql_plans = "CREATE TABLE {$plans_table} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

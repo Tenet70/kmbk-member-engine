@@ -2,15 +2,15 @@
 /**
  * Admin Payments Ledger Page.
  *
- * @package MemberCraft\Admin
+ * @package KMBKMemberEngine\Admin
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Admin;
+namespace KMBKMemberEngine\Admin;
 
-use MemberCraft\Database\PaymentRepository;
-use MemberCraft\Database\PlanRepository;
+use KMBKMemberEngine\Database\PaymentRepository;
+use KMBKMemberEngine\Database\PlanRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -33,25 +33,25 @@ class PaymentsPage {
 			$plans_by_id[ $p->id ] = $p;
 		}
 		?>
-		<div class="wrap mc-admin-wrap">
-			<?php AdminMenu::render_brand_header( __( 'Payments', 'membercraft' ) ); ?>
+		<div class="wrap kmbkmb-admin-wrap">
+			<?php AdminMenu::render_brand_header( __( 'Payments', 'kmbk-member-engine' ) ); ?>
 
 			<table class="wp-list-table widefat fixed striped">
 				<thead>
 					<tr>
-						<th><?php esc_html_e( 'ID', 'membercraft' ); ?></th>
-						<th><?php esc_html_e( 'Member', 'membercraft' ); ?></th>
-						<th><?php esc_html_e( 'Plan', 'membercraft' ); ?></th>
-						<th><?php esc_html_e( 'Amount', 'membercraft' ); ?></th>
-						<th><?php esc_html_e( 'Gateway', 'membercraft' ); ?></th>
-						<th><?php esc_html_e( 'Transaction ID', 'membercraft' ); ?></th>
-						<th><?php esc_html_e( 'Status', 'membercraft' ); ?></th>
-						<th><?php esc_html_e( 'Date', 'membercraft' ); ?></th>
+						<th><?php esc_html_e( 'ID', 'kmbk-member-engine' ); ?></th>
+						<th><?php esc_html_e( 'Member', 'kmbk-member-engine' ); ?></th>
+						<th><?php esc_html_e( 'Plan', 'kmbk-member-engine' ); ?></th>
+						<th><?php esc_html_e( 'Amount', 'kmbk-member-engine' ); ?></th>
+						<th><?php esc_html_e( 'Gateway', 'kmbk-member-engine' ); ?></th>
+						<th><?php esc_html_e( 'Transaction ID', 'kmbk-member-engine' ); ?></th>
+						<th><?php esc_html_e( 'Status', 'kmbk-member-engine' ); ?></th>
+						<th><?php esc_html_e( 'Date', 'kmbk-member-engine' ); ?></th>
 					</tr>
 				</thead>
 				<tbody>
 					<?php if ( empty( $rows ) ) : ?>
-						<tr><td colspan="8"><?php esc_html_e( 'No payment transactions recorded yet.', 'membercraft' ); ?></td></tr>
+						<tr><td colspan="8"><?php esc_html_e( 'No payment transactions recorded yet.', 'kmbk-member-engine' ); ?></td></tr>
 					<?php else : ?>
 						<?php foreach ( $rows as $p ) : ?>
 							<?php
@@ -62,10 +62,10 @@ class PaymentsPage {
 								<td>#<?php echo esc_html( (string) $p->id ); ?></td>
 								<td><?php echo esc_html( $user ? $user->user_email : 'User #' . $p->user_id ); ?></td>
 								<td><?php echo esc_html( $plan ? $plan->name : '#' . $p->plan_id ); ?></td>
-								<td><strong><?php echo esc_html( membercraft()->format_price( (float) $p->amount, (string) $p->currency ) ); ?></strong></td>
+								<td><strong><?php echo esc_html( kmbk_member_engine()->format_price( (float) $p->amount, (string) $p->currency ) ); ?></strong></td>
 								<td><?php echo esc_html( ucfirst( (string) $p->gateway ) ); ?></td>
 								<td><code><?php echo esc_html( (string) ( $p->gateway_transaction_id ?: '—' ) ); ?></code></td>
-								<td><span class="mc-status mc-status--<?php echo esc_attr( sanitize_html_class( (string) $p->status ) ); ?>"><?php echo esc_html( ucfirst( (string) $p->status ) ); ?></span></td>
+								<td><span class="kmbkmb-status kmbkmb-status--<?php echo esc_attr( sanitize_html_class( (string) $p->status ) ); ?>"><?php echo esc_html( ucfirst( (string) $p->status ) ); ?></span></td>
 								<td><?php echo esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( (string) $p->created_at ) ) ); ?></td>
 							</tr>
 						<?php endforeach; ?>

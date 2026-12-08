@@ -2,14 +2,14 @@
 /**
  * Plugin activation and deactivation routines.
  *
- * @package MemberCraft
+ * @package KMBKMemberEngine
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft;
+namespace KMBKMemberEngine;
 
-use MemberCraft\Database\Schema;
+use KMBKMemberEngine\Database\Schema;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -25,8 +25,8 @@ final class Activator {
 		self::seed_default_options();
 		self::schedule_cron();
 
-		update_option( 'membercraft_version', MEMBERCRAFT_VERSION );
-		update_option( 'membercraft_db_version', MEMBERCRAFT_DB_VERSION );
+		update_option( 'kmbk_member_engine_version', KMBK_MEMBER_ENGINE_VERSION );
+		update_option( 'kmbk_member_engine_db_version', KMBK_MEMBER_ENGINE_DB_VERSION );
 
 		flush_rewrite_rules();
 	}
@@ -35,9 +35,9 @@ final class Activator {
 	 * Run on plugin deactivation.
 	 */
 	public static function deactivate(): void {
-		$timestamp = wp_next_scheduled( 'membercraft_daily_expiration_check' );
+		$timestamp = wp_next_scheduled( 'kmbk_member_engine_daily_expiration_check' );
 		if ( $timestamp ) {
-			wp_unschedule_event( $timestamp, 'membercraft_daily_expiration_check' );
+			wp_unschedule_event( $timestamp, 'kmbk_member_engine_daily_expiration_check' );
 		}
 
 		flush_rewrite_rules();
@@ -47,9 +47,9 @@ final class Activator {
 	 * Seed default customizable settings if not already present.
 	 */
 	private static function seed_default_options(): void {
-		if ( false === get_option( 'membercraft_settings' ) ) {
+		if ( false === get_option( 'kmbk_member_engine_settings' ) ) {
 			add_option(
-				'membercraft_settings',
+				'kmbk_member_engine_settings',
 				array(
 					'currency'                 => 'USD',
 					'currency_symbol'          => '$',
@@ -69,9 +69,9 @@ final class Activator {
 			);
 		}
 
-		if ( false === get_option( 'membercraft_style_settings' ) ) {
+		if ( false === get_option( 'kmbk_member_engine_style_settings' ) ) {
 			add_option(
-				'membercraft_style_settings',
+				'kmbk_member_engine_style_settings',
 				array(
 					'primary_color'      => '#4f46e5',
 					'primary_hover'      => '#4338ca',
@@ -83,18 +83,18 @@ final class Activator {
 					'border_radius'      => '12',
 					'button_style'       => 'solid',
 					'paywall_layout'     => 'card',
-					'paywall_heading'    => __( 'Members-Only Content', 'membercraft' ),
-					'paywall_message'    => __( 'Join a membership plan to unlock full access to this page and all exclusive member benefits.', 'membercraft' ),
-					'paywall_cta_label'  => __( 'View Membership Plans', 'membercraft' ),
-					'login_prompt_label' => __( 'Already a member? Log in', 'membercraft' ),
+					'paywall_heading'    => __( 'Members-Only Content', 'kmbk-member-engine' ),
+					'paywall_message'    => __( 'Join a membership plan to unlock full access to this page and all exclusive member benefits.', 'kmbk-member-engine' ),
+					'paywall_cta_label'  => __( 'View Membership Plans', 'kmbk-member-engine' ),
+					'login_prompt_label' => __( 'Already a member? Log in', 'kmbk-member-engine' ),
 					'custom_css'         => '',
 				)
 			);
 		}
 
-		if ( false === get_option( 'membercraft_gateway_settings' ) ) {
+		if ( false === get_option( 'kmbk_member_engine_gateway_settings' ) ) {
 			add_option(
-				'membercraft_gateway_settings',
+				'kmbk_member_engine_gateway_settings',
 				array(
 					'free'   => array(
 						'enabled'          => 1,
@@ -131,27 +131,27 @@ final class Activator {
 			);
 		}
 
-		if ( false === get_option( 'membercraft_email_settings' ) ) {
+		if ( false === get_option( 'kmbk_member_engine_email_settings' ) ) {
 			add_option(
-				'membercraft_email_settings',
+				'kmbk_member_engine_email_settings',
 				array(
 					'from_name'                => get_bloginfo( 'name' ),
 					'from_email'               => get_option( 'admin_email' ),
 					'enable_welcome_email'     => 1,
-					'welcome_subject'          => __( 'Welcome to {site_name} — Your {plan_name} membership is active!', 'membercraft' ),
-					'welcome_body'             => __( "Hi {user_name},\n\nThank you for joining {plan_name} on {site_name}!\n\nYou can manage your membership anytime here:\n{account_url}\n\nBest,\n{site_name}", 'membercraft' ),
+					'welcome_subject'          => __( 'Welcome to {site_name} — Your {plan_name} membership is active!', 'kmbk-member-engine' ),
+					'welcome_body'             => __( "Hi {user_name},\n\nThank you for joining {plan_name} on {site_name}!\n\nYou can manage your membership anytime here:\n{account_url}\n\nBest,\n{site_name}", 'kmbk-member-engine' ),
 					'enable_receipt_email'     => 1,
-					'receipt_subject'          => __( 'Payment Receipt — {plan_name} ({amount})', 'membercraft' ),
-					'receipt_body'             => __( "Hi {user_name},\n\nWe received your payment of {amount} for {plan_name}.\n\nTransaction ID: {transaction_id}\nManage Account: {account_url}\n\nThank you!", 'membercraft' ),
+					'receipt_subject'          => __( 'Payment Receipt — {plan_name} ({amount})', 'kmbk-member-engine' ),
+					'receipt_body'             => __( "Hi {user_name},\n\nWe received your payment of {amount} for {plan_name}.\n\nTransaction ID: {transaction_id}\nManage Account: {account_url}\n\nThank you!", 'kmbk-member-engine' ),
 					'enable_cancel_email'      => 1,
-					'cancel_subject'           => __( 'Your {plan_name} membership has been canceled', 'membercraft' ),
-					'cancel_body'              => __( "Hi {user_name},\n\nYour {plan_name} membership on {site_name} has been canceled. You can rejoin anytime from our membership page.\n\nBest,\n{site_name}", 'membercraft' ),
+					'cancel_subject'           => __( 'Your {plan_name} membership has been canceled', 'kmbk-member-engine' ),
+					'cancel_body'              => __( "Hi {user_name},\n\nYour {plan_name} membership on {site_name} has been canceled. You can rejoin anytime from our membership page.\n\nBest,\n{site_name}", 'kmbk-member-engine' ),
 				)
 			);
 		}
 
-		if ( false === get_option( 'membercraft_custom_fields' ) ) {
-			add_option( 'membercraft_custom_fields', array() );
+		if ( false === get_option( 'kmbk_member_engine_custom_fields' ) ) {
+			add_option( 'kmbk_member_engine_custom_fields', array() );
 		}
 	}
 
@@ -159,8 +159,8 @@ final class Activator {
 	 * Schedule daily cron job to expire memberships whose expiration date has passed.
 	 */
 	private static function schedule_cron(): void {
-		if ( ! wp_next_scheduled( 'membercraft_daily_expiration_check' ) ) {
-			wp_schedule_event( time(), 'daily', 'membercraft_daily_expiration_check' );
+		if ( ! wp_next_scheduled( 'kmbk_member_engine_daily_expiration_check' ) ) {
+			wp_schedule_event( time(), 'daily', 'kmbk_member_engine_daily_expiration_check' );
 		}
 	}
 }

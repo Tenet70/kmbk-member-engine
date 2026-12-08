@@ -3,14 +3,14 @@
  * REST API Webhook Controller & Return URL Processor.
  *
  * Exposes:
- *   POST /wp-json/membercraft/v1/webhooks/{gateway}
+ *   POST /wp-json/kmbk-member-engine/v1/webhooks/{gateway}
  *
- * @package MemberCraft\Gateways
+ * @package KMBKMemberEngine\Gateways
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Gateways;
+namespace KMBKMemberEngine\Gateways;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -37,7 +37,7 @@ class WebhookController {
 	 */
 	public function register_routes(): void {
 		register_rest_route(
-			'membercraft/v1',
+			'kmbk-member-engine/v1',
 			'/webhooks/(?P<gateway>[a-z0-9_-]+)',
 			array(
 				'methods'             => 'POST',
@@ -59,8 +59,8 @@ class WebhookController {
 
 		if ( ! $gateway ) {
 			return new \WP_Error(
-				'mc_unknown_gateway',
-				__( 'Unknown payment gateway.', 'membercraft' ),
+				'kmbkmb_unknown_gateway',
+				__( 'Unknown payment gateway.', 'kmbk-member-engine' ),
 				array( 'status' => 404 )
 			);
 		}
@@ -72,12 +72,12 @@ class WebhookController {
 	 * Process gateway return URLs (e.g. PayPal order capture on redirect back).
 	 */
 	public function maybe_handle_gateway_return(): void {
-		if ( empty( $_GET['mc_return'] ) || empty( $_GET['mc_gateway'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( empty( $_GET['kmbkmb_return'] ) || empty( $_GET['kmbkmb_gateway'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return;
 		}
 
-		$status     = sanitize_key( (string) wp_unslash( $_GET['mc_return'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$gateway_id = sanitize_key( (string) wp_unslash( $_GET['mc_gateway'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$status     = sanitize_key( (string) wp_unslash( $_GET['kmbkmb_return'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$gateway_id = sanitize_key( (string) wp_unslash( $_GET['kmbkmb_gateway'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 		if ( 'success' !== $status ) {
 			return;

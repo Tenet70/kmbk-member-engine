@@ -2,12 +2,12 @@
 /**
  * Repository for User Memberships.
  *
- * @package MemberCraft\Database
+ * @package KMBKMemberEngine\Database
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Database;
+namespace KMBKMemberEngine\Database;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -25,7 +25,7 @@ class MembershipRepository {
 	 */
 	private function table(): string {
 		global $wpdb;
-		return $wpdb->prefix . 'mc_memberships';
+		return $wpdb->prefix . 'kmbkmb_memberships';
 	}
 
 	/**
@@ -183,20 +183,20 @@ class MembershipRepository {
 		);
 
 		if ( ! $insert['user_id'] || ! $insert['plan_id'] ) {
-			return new \WP_Error( 'mc_invalid_membership', __( 'User ID and Plan ID are required.', 'membercraft' ) );
+			return new \WP_Error( 'kmbkmb_invalid_membership', __( 'User ID and Plan ID are required.', 'kmbk-member-engine' ) );
 		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom plugin table.
 		$result = $wpdb->insert( $this->table(), $insert );
 		if ( false === $result ) {
-			return new \WP_Error( 'mc_db_error', __( 'Could not create membership record.', 'membercraft' ) );
+			return new \WP_Error( 'kmbkmb_db_error', __( 'Could not create membership record.', 'kmbk-member-engine' ) );
 		}
 
 		$membership_id = (int) $wpdb->insert_id;
 
 		if ( in_array( $status, self::ACCESS_STATUSES, true ) ) {
 			$this->sync_user_role( $insert['user_id'], $insert['plan_id'], true );
-			do_action( 'membercraft_membership_activated', $membership_id, $insert['user_id'], $insert['plan_id'] );
+			do_action( 'kmbk_member_engine_membership_activated', $membership_id, $insert['user_id'], $insert['plan_id'] );
 		}
 
 		return $membership_id;
@@ -251,16 +251,16 @@ class MembershipRepository {
 
 			if ( in_array( $new_status, self::ACCESS_STATUSES, true ) ) {
 				$this->sync_user_role( $existing->user_id, $plan_id, true );
-				do_action( 'membercraft_membership_activated', $id, $existing->user_id, $plan_id );
+				do_action( 'kmbk_member_engine_membership_activated', $id, $existing->user_id, $plan_id );
 			} elseif ( 'canceled' === $new_status ) {
 				$this->sync_user_role( $existing->user_id, $plan_id, false );
-				do_action( 'membercraft_membership_canceled', $id, $existing->user_id, $plan_id );
+				do_action( 'kmbk_member_engine_membership_canceled', $id, $existing->user_id, $plan_id );
 			} elseif ( 'expired' === $new_status ) {
 				$this->sync_user_role( $existing->user_id, $plan_id, false );
-				do_action( 'membercraft_membership_expired', $id, $existing->user_id, $plan_id );
+				do_action( 'kmbk_member_engine_membership_expired', $id, $existing->user_id, $plan_id );
 			}
 
-			do_action( 'membercraft_membership_status_changed', $id, $existing->status, $new_status );
+			do_action( 'kmbk_member_engine_membership_status_changed', $id, $existing->status, $new_status );
 		}
 
 		return $result;
@@ -341,7 +341,7 @@ class MembershipRepository {
 	 * Add or remove the optional WordPress role configured on a plan.
 	 */
 	private function sync_user_role( int $user_id, int $plan_id, bool $add ): void {
-		$plan = membercraft()->plans->find( $plan_id );
+		$plan = kmbk_member_engine()->plans->find( $plan_id );
 		if ( ! $plan || empty( $plan->wp_role ) ) {
 			return;
 		}

@@ -2,12 +2,12 @@
 /**
  * Frontend & Dynamic Brand CSS Variables Asset Loader.
  *
- * @package MemberCraft\Frontend
+ * @package KMBKMemberEngine\Frontend
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Frontend;
+namespace KMBKMemberEngine\Frontend;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -25,13 +25,13 @@ class Assets {
 	 */
 	public function enqueue_frontend(): void {
 		wp_enqueue_style(
-			'membercraft-frontend',
-			MEMBERCRAFT_URL . 'assets/css/frontend.css',
+			'kmbk-member-engine-frontend',
+			KMBK_MEMBER_ENGINE_URL . 'assets/css/frontend.css',
 			array(),
-			MEMBERCRAFT_VERSION
+			KMBK_MEMBER_ENGINE_VERSION
 		);
 
-		$style = membercraft()->get_style_settings();
+		$style = kmbk_member_engine()->get_style_settings();
 
 		$primary     = sanitize_hex_color( (string) $style['primary_color'] ) ?: '#4f46e5';
 		$primary_hov = sanitize_hex_color( (string) $style['primary_hover'] ) ?: '#4338ca';
@@ -44,37 +44,37 @@ class Assets {
 		$btn_radius  = ( 'pill' === $style['button_style'] ) ? '9999px' : max( 4, min( 24, $radius ) ) . 'px';
 
 		$inline_css = ":root {
-			--mc-primary: {$primary};
-			--mc-primary-hover: {$primary_hov};
-			--mc-accent: {$accent};
-			--mc-surface: {$surface};
-			--mc-border: {$border};
-			--mc-text: {$text};
-			--mc-muted: {$muted};
-			--mc-radius: {$radius}px;
-			--mc-btn-radius: {$btn_radius};
+			--kmbkmb-primary: {$primary};
+			--kmbkmb-primary-hover: {$primary_hov};
+			--kmbkmb-accent: {$accent};
+			--kmbkmb-surface: {$surface};
+			--kmbkmb-border: {$border};
+			--kmbkmb-text: {$text};
+			--kmbkmb-muted: {$muted};
+			--kmbkmb-radius: {$radius}px;
+			--kmbkmb-btn-radius: {$btn_radius};
 		}";
 
 		if ( ! empty( $style['custom_css'] ) ) {
 			$inline_css .= "\n" . wp_strip_all_tags( (string) $style['custom_css'] );
 		}
 
-		wp_add_inline_style( 'membercraft-frontend', $inline_css );
+		wp_add_inline_style( 'kmbk-member-engine-frontend', $inline_css );
 
 		wp_enqueue_script(
-			'membercraft-frontend',
-			MEMBERCRAFT_URL . 'assets/js/frontend.js',
+			'kmbk-member-engine-frontend',
+			KMBK_MEMBER_ENGINE_URL . 'assets/js/frontend.js',
 			array(),
-			MEMBERCRAFT_VERSION,
+			KMBK_MEMBER_ENGINE_VERSION,
 			true
 		);
 	}
 
 	/**
-	 * Enqueue admin stylesheet & scripts on MemberCraft screens and Pages/Posts list tables.
+	 * Enqueue admin stylesheet & scripts on KMBK Member Engine screens and Pages/Posts list tables.
 	 */
 	public function enqueue_admin( string $hook_suffix ): void {
-		$is_mc_screen   = ( false !== strpos( $hook_suffix, 'membercraft' ) );
+		$is_mc_screen   = ( false !== strpos( $hook_suffix, 'kmbk-member-engine' ) );
 		$is_posts_table = ( 'edit.php' === $hook_suffix );
 
 		if ( ! $is_mc_screen && ! $is_posts_table ) {
@@ -83,18 +83,18 @@ class Assets {
 
 		if ( $is_mc_screen ) {
 			wp_enqueue_style(
-				'membercraft-admin',
-				MEMBERCRAFT_URL . 'assets/css/admin.css',
+				'kmbk-member-engine-admin',
+				KMBK_MEMBER_ENGINE_URL . 'assets/css/admin.css',
 				array(),
-				MEMBERCRAFT_VERSION
+				KMBK_MEMBER_ENGINE_VERSION
 			);
 		}
 
 		wp_enqueue_script(
-			'membercraft-admin',
-			MEMBERCRAFT_URL . 'assets/js/admin.js',
+			'kmbk-member-engine-admin',
+			KMBK_MEMBER_ENGINE_URL . 'assets/js/admin.js',
 			array(),
-			MEMBERCRAFT_VERSION,
+			KMBK_MEMBER_ENGINE_VERSION,
 			true
 		);
 	}

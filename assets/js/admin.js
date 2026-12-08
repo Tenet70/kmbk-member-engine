@@ -1,19 +1,19 @@
 /**
- * MemberCraft Admin Interactions (Plan Type Toggles + Custom Signup Field Builder).
+ * KMBK Member Engine Admin Interactions (Plan Type Toggles + Custom Signup Field Builder).
  */
 (function () {
 	'use strict';
 
 	document.addEventListener('DOMContentLoaded', function () {
 		// Toggle Paid / Recurring rows on Plan Add/Edit form.
-		var typeSelect = document.querySelector('.mc-plan-type-toggle');
+		var typeSelect = document.querySelector('.kmbkmb-plan-type-toggle');
 		if (typeSelect) {
 			var syncVisibility = function () {
 				var val = typeSelect.value;
-				document.querySelectorAll('.mc-paid-only').forEach(function (row) {
+				document.querySelectorAll('.kmbkmb-paid-only').forEach(function (row) {
 					row.style.display = val === 'free' ? 'none' : '';
 				});
-				document.querySelectorAll('.mc-recurring-only').forEach(function (row) {
+				document.querySelectorAll('.kmbkmb-recurring-only').forEach(function (row) {
 					row.style.display = val === 'recurring' ? '' : 'none';
 				});
 			};
@@ -22,8 +22,8 @@
 		}
 
 		// Dynamic Custom Registration Fields Builder.
-		var addBtn = document.getElementById('mc-add-field-row');
-		var tableBody = document.querySelector('#mc-custom-fields-table tbody');
+		var addBtn = document.getElementById('kmbkmb-add-field-row');
+		var tableBody = document.querySelector('#kmbkmb-custom-fields-table tbody');
 
 		if (addBtn && tableBody) {
 			addBtn.addEventListener('click', function () {
@@ -42,12 +42,12 @@
 					'</select></td>' +
 					'<td><input type="text" name="fields[' + idx + '][options]" placeholder="Option A, Option B" /></td>' +
 					'<td><input type="checkbox" name="fields[' + idx + '][required]" value="1" /></td>' +
-					'<td><button type="button" class="button mc-remove-field-row">&times;</button></td>';
+					'<td><button type="button" class="button kmbkmb-remove-field-row">&times;</button></td>';
 				tableBody.appendChild(tr);
 			});
 
 			tableBody.addEventListener('click', function (e) {
-				if (e.target && e.target.classList.contains('mc-remove-field-row')) {
+				if (e.target && e.target.classList.contains('kmbkmb-remove-field-row')) {
 					var row = e.target.closest('tr');
 					if (row) {
 						row.remove();
@@ -57,12 +57,12 @@
 		}
 
 		// Quick-Lock plan dropdown in WordPress Pages & Posts list table.
-		document.querySelectorAll('.mc-quick-plan-select').forEach(function (select) {
+		document.querySelectorAll('.kmbkmb-quick-plan-select').forEach(function (select) {
 			select.addEventListener('change', function () {
 				var container = this.parentElement;
-				var btn = container ? container.querySelector('.mc-quick-assign-btn') : null;
+				var btn = container ? container.querySelector('.kmbkmb-quick-assign-btn') : null;
 				if (btn && btn.dataset.baseUrl) {
-					btn.href = btn.dataset.baseUrl + '&mc_plan_id=' + encodeURIComponent(this.value);
+					btn.href = btn.dataset.baseUrl + '&kmbkmb_plan_id=' + encodeURIComponent(this.value);
 				}
 			});
 		});

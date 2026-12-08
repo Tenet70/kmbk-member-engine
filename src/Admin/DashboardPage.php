@@ -1,18 +1,18 @@
 <?php
 /**
- * MemberCraft Admin Dashboard Page.
+ * KMBK Member Engine Admin Dashboard Page.
  *
- * @package MemberCraft\Admin
+ * @package KMBKMemberEngine\Admin
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Admin;
+namespace KMBKMemberEngine\Admin;
 
-use MemberCraft\Database\MembershipRepository;
-use MemberCraft\Database\PaymentRepository;
-use MemberCraft\Database\PlanRepository;
-use MemberCraft\Gateways\GatewayManager;
+use KMBKMemberEngine\Database\MembershipRepository;
+use KMBKMemberEngine\Database\PaymentRepository;
+use KMBKMemberEngine\Database\PlanRepository;
+use KMBKMemberEngine\Gateways\GatewayManager;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -43,100 +43,100 @@ class DashboardPage {
 		$total_plans     = count( $this->plans->all( array( 'status' => 'active' ) ) );
 		$total_revenue   = $this->payments->total_revenue();
 		$paid_gateways   = $this->gateways->get_available_paid_gateways();
-		$has_pages       = (int) membercraft()->get_setting( 'pricing_page_id', 0 ) > 0
-			&& (int) membercraft()->get_setting( 'checkout_page_id', 0 ) > 0
-			&& (int) membercraft()->get_setting( 'account_page_id', 0 ) > 0;
+		$has_pages       = (int) kmbk_member_engine()->get_setting( 'pricing_page_id', 0 ) > 0
+			&& (int) kmbk_member_engine()->get_setting( 'checkout_page_id', 0 ) > 0
+			&& (int) kmbk_member_engine()->get_setting( 'account_page_id', 0 ) > 0;
 		?>
-		<div class="wrap mc-admin-wrap">
+		<div class="wrap kmbkmb-admin-wrap">
 			<?php
 			AdminMenu::render_brand_header(
-				__( 'MemberCraft Dashboard', 'membercraft' ),
-				__( 'Manage free and paid memberships, protected pages, and payment gateways.', 'membercraft' )
+				__( 'KMBK Member Engine Dashboard', 'kmbk-member-engine' ),
+				__( 'Manage free and paid memberships, protected pages, and payment gateways.', 'kmbk-member-engine' )
 			);
 			?>
 
-			<div class="mc-admin-stats">
-				<div class="mc-stat-card">
-					<span class="mc-stat-label"><?php esc_html_e( 'Active Memberships', 'membercraft' ); ?></span>
-					<strong class="mc-stat-value"><?php echo esc_html( (string) $active_members ); ?></strong>
+			<div class="kmbkmb-admin-stats">
+				<div class="kmbkmb-stat-card">
+					<span class="kmbkmb-stat-label"><?php esc_html_e( 'Active Memberships', 'kmbk-member-engine' ); ?></span>
+					<strong class="kmbkmb-stat-value"><?php echo esc_html( (string) $active_members ); ?></strong>
 				</div>
-				<div class="mc-stat-card">
-					<span class="mc-stat-label"><?php esc_html_e( 'Pending Approvals', 'membercraft' ); ?></span>
-					<strong class="mc-stat-value"><?php echo esc_html( (string) $pending_members ); ?></strong>
+				<div class="kmbkmb-stat-card">
+					<span class="kmbkmb-stat-label"><?php esc_html_e( 'Pending Approvals', 'kmbk-member-engine' ); ?></span>
+					<strong class="kmbkmb-stat-value"><?php echo esc_html( (string) $pending_members ); ?></strong>
 				</div>
-				<div class="mc-stat-card">
-					<span class="mc-stat-label"><?php esc_html_e( 'Active Plans', 'membercraft' ); ?></span>
-					<strong class="mc-stat-value"><?php echo esc_html( (string) $total_plans ); ?></strong>
+				<div class="kmbkmb-stat-card">
+					<span class="kmbkmb-stat-label"><?php esc_html_e( 'Active Plans', 'kmbk-member-engine' ); ?></span>
+					<strong class="kmbkmb-stat-value"><?php echo esc_html( (string) $total_plans ); ?></strong>
 				</div>
-				<div class="mc-stat-card">
-					<span class="mc-stat-label"><?php esc_html_e( 'Total Revenue', 'membercraft' ); ?></span>
-					<strong class="mc-stat-value"><?php echo esc_html( membercraft()->format_price( $total_revenue ) ); ?></strong>
+				<div class="kmbkmb-stat-card">
+					<span class="kmbkmb-stat-label"><?php esc_html_e( 'Total Revenue', 'kmbk-member-engine' ); ?></span>
+					<strong class="kmbkmb-stat-value"><?php echo esc_html( kmbk_member_engine()->format_price( $total_revenue ) ); ?></strong>
 				</div>
 			</div>
 
-			<div class="mc-admin-grid-2">
-				<div class="mc-admin-panel">
-					<h2><?php esc_html_e( 'Quick Setup Checklist', 'membercraft' ); ?></h2>
-					<ul class="mc-checklist">
+			<div class="kmbkmb-admin-grid-2">
+				<div class="kmbkmb-admin-panel">
+					<h2><?php esc_html_e( 'Quick Setup Checklist', 'kmbk-member-engine' ); ?></h2>
+					<ul class="kmbkmb-checklist">
 						<li class="<?php echo $has_pages ? 'is-done' : ''; ?>">
-							<strong><?php esc_html_e( '1. Create Core Membership Pages', 'membercraft' ); ?></strong>
+							<strong><?php esc_html_e( '1. Create Core Membership Pages', 'kmbk-member-engine' ); ?></strong>
 							<p>
-								<?php esc_html_e( 'Set up Pricing, Checkout, Account, and Login pages (or auto-generate them in 1 click under Settings).', 'membercraft' ); ?>
-								<a href="<?php echo esc_url( admin_url( 'admin.php?page=membercraft-settings&tab=general' ) ); ?>"><?php esc_html_e( 'Configure Pages →', 'membercraft' ); ?></a>
+								<?php esc_html_e( 'Set up Pricing, Checkout, Account, and Login pages (or auto-generate them in 1 click under Settings).', 'kmbk-member-engine' ); ?>
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=kmbk-member-engine-settings&tab=general' ) ); ?>"><?php esc_html_e( 'Configure Pages →', 'kmbk-member-engine' ); ?></a>
 							</p>
 						</li>
 						<li class="<?php echo $total_plans > 0 ? 'is-done' : ''; ?>">
-							<strong><?php esc_html_e( '2. Create Free & Paid Plans', 'membercraft' ); ?></strong>
+							<strong><?php esc_html_e( '2. Create Free & Paid Plans', 'kmbk-member-engine' ); ?></strong>
 							<p>
-								<?php esc_html_e( 'Define your free tiers, one-time passes, or recurring subscriptions.', 'membercraft' ); ?>
-								<a href="<?php echo esc_url( admin_url( 'admin.php?page=membercraft-plans' ) ); ?>"><?php esc_html_e( 'Manage Plans →', 'membercraft' ); ?></a>
+								<?php esc_html_e( 'Define your free tiers, one-time passes, or recurring subscriptions.', 'kmbk-member-engine' ); ?>
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=kmbk-member-engine-plans' ) ); ?>"><?php esc_html_e( 'Manage Plans →', 'kmbk-member-engine' ); ?></a>
 							</p>
 						</li>
 						<li class="<?php echo ! empty( $paid_gateways ) ? 'is-done' : ''; ?>">
-							<strong><?php esc_html_e( '3. Connect Stripe, PayPal, or Square', 'membercraft' ); ?></strong>
+							<strong><?php esc_html_e( '3. Connect Stripe, PayPal, or Square', 'kmbk-member-engine' ); ?></strong>
 							<p>
-								<?php esc_html_e( 'Enable one or all payment gateways and paste your API credentials.', 'membercraft' ); ?>
-								<a href="<?php echo esc_url( admin_url( 'admin.php?page=membercraft-settings&tab=gateways' ) ); ?>"><?php esc_html_e( 'Payment Gateways →', 'membercraft' ); ?></a>
+								<?php esc_html_e( 'Enable one or all payment gateways and paste your API credentials.', 'kmbk-member-engine' ); ?>
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=kmbk-member-engine-settings&tab=gateways' ) ); ?>"><?php esc_html_e( 'Payment Gateways →', 'kmbk-member-engine' ); ?></a>
 							</p>
 						</li>
 						<li>
-							<strong><?php esc_html_e( '4. Customize Branding & Gate Pages', 'membercraft' ); ?></strong>
+							<strong><?php esc_html_e( '4. Customize Branding & Gate Pages', 'kmbk-member-engine' ); ?></strong>
 							<p>
-								<?php esc_html_e( 'Match your site colors and protect any page/post via the "MemberCraft" sidebar meta box.', 'membercraft' ); ?>
-								<a href="<?php echo esc_url( admin_url( 'admin.php?page=membercraft-settings&tab=styling' ) ); ?>"><?php esc_html_e( 'Customize Styling →', 'membercraft' ); ?></a>
+								<?php esc_html_e( 'Match your site colors and protect any page/post via the "KMBK Member Engine" sidebar meta box.', 'kmbk-member-engine' ); ?>
+								<a href="<?php echo esc_url( admin_url( 'admin.php?page=kmbk-member-engine-settings&tab=styling' ) ); ?>"><?php esc_html_e( 'Customize Styling →', 'kmbk-member-engine' ); ?></a>
 							</p>
 						</li>
 					</ul>
 				</div>
 
-				<div class="mc-admin-panel">
-					<h2><?php esc_html_e( 'Shortcodes & Blocks Reference', 'membercraft' ); ?></h2>
-					<p><?php esc_html_e( 'Drop these shortcodes (or use the native MemberCraft Gutenberg blocks) on any page:', 'membercraft' ); ?></p>
+				<div class="kmbkmb-admin-panel">
+					<h2><?php esc_html_e( 'Shortcodes & Blocks Reference', 'kmbk-member-engine' ); ?></h2>
+					<p><?php esc_html_e( 'Drop these shortcodes (or use the native KMBK Member Engine Gutenberg blocks) on any page:', 'kmbk-member-engine' ); ?></p>
 					<table class="widefat striped">
 						<tbody>
 							<tr>
-								<td><code>[membercraft_pricing]</code></td>
-								<td><?php esc_html_e( 'Responsive pricing & join table for all active plans', 'membercraft' ); ?></td>
+								<td><code>[kmbk_member_engine_pricing]</code></td>
+								<td><?php esc_html_e( 'Responsive pricing & join table for all active plans', 'kmbk-member-engine' ); ?></td>
 							</tr>
 							<tr>
-								<td><code>[membercraft_checkout]</code></td>
-								<td><?php esc_html_e( 'Checkout & signup form (supports plan="pro" attribute)', 'membercraft' ); ?></td>
+								<td><code>[kmbk_member_engine_checkout]</code></td>
+								<td><?php esc_html_e( 'Checkout & signup form (supports plan="pro" attribute)', 'kmbk-member-engine' ); ?></td>
 							</tr>
 							<tr>
-								<td><code>[membercraft_account]</code></td>
-								<td><?php esc_html_e( 'Member dashboard, billing portal & payment history', 'membercraft' ); ?></td>
+								<td><code>[kmbk_member_engine_account]</code></td>
+								<td><?php esc_html_e( 'Member dashboard, billing portal & payment history', 'kmbk-member-engine' ); ?></td>
 							</tr>
 							<tr>
-								<td><code>[membercraft_profile]</code></td>
-								<td><?php esc_html_e( 'Custom member profile editor (replaces default WP profile)', 'membercraft' ); ?></td>
+								<td><code>[kmbk_member_engine_profile]</code></td>
+								<td><?php esc_html_e( 'Custom member profile editor (replaces default WP profile)', 'kmbk-member-engine' ); ?></td>
 							</tr>
 							<tr>
-								<td><code>[membercraft_login]</code></td>
-								<td><?php esc_html_e( 'Branded member login form', 'membercraft' ); ?></td>
+								<td><code>[kmbk_member_engine_login]</code></td>
+								<td><?php esc_html_e( 'Branded member login form', 'kmbk-member-engine' ); ?></td>
 							</tr>
 							<tr>
-								<td><code>[membercraft_restrict plans="pro"]...[/membercraft_restrict]</code></td>
-								<td><?php esc_html_e( 'Lock part of any page or post inline', 'membercraft' ); ?></td>
+								<td><code>[kmbk_member_engine_restrict plans="pro"]...[/kmbk_member_engine_restrict]</code></td>
+								<td><?php esc_html_e( 'Lock part of any page or post inline', 'kmbk-member-engine' ); ?></td>
 							</tr>
 						</tbody>
 					</table>

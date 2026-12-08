@@ -3,15 +3,15 @@
  * Adds a "Member Access" column & one-click "Add to Membership / Unlock" controls
  * directly to the WordPress Pages and Posts admin list tables.
  *
- * @package MemberCraft\Admin
+ * @package KMBKMemberEngine\Admin
  */
 
 declare(strict_types=1);
 
-namespace MemberCraft\Admin;
+namespace KMBKMemberEngine\Admin;
 
-use MemberCraft\Access\PageProtectionManager;
-use MemberCraft\Database\PlanRepository;
+use KMBKMemberEngine\Access\PageProtectionManager;
+use KMBKMemberEngine\Database\PlanRepository;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -44,26 +44,26 @@ class PagesListIntegration {
 			return;
 		}
 
-		if ( empty( $_REQUEST['mc_quick_protect_action'] ) || empty( $_REQUEST['post_id'] ) || empty( $_REQUEST['_wpnonce'] ) ) {
+		if ( empty( $_REQUEST['kmbkmb_quick_protect_action'] ) || empty( $_REQUEST['post_id'] ) || empty( $_REQUEST['_wpnonce'] ) ) {
 			return;
 		}
 
 		$post_id = absint( $_REQUEST['post_id'] );
-		$action  = sanitize_key( (string) wp_unslash( $_REQUEST['mc_quick_protect_action'] ) );
+		$action  = sanitize_key( (string) wp_unslash( $_REQUEST['kmbkmb_quick_protect_action'] ) );
 
-		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'mc_quick_protect_' . $post_id ) ) {
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'kmbkmb_quick_protect_' . $post_id ) ) {
 			return;
 		}
 
 		if ( 'unlock' === $action ) {
 			PageProtectionManager::unlock_post( $post_id );
 		} elseif ( 'assign' === $action ) {
-			$plan_id = absint( $_REQUEST['mc_plan_id'] ?? 0 );
+			$plan_id = absint( $_REQUEST['kmbkmb_plan_id'] ?? 0 );
 			PageProtectionManager::add_post_to_plan( $post_id, $plan_id, 'redirect_login' );
 		}
 
 		$referer = wp_get_referer() ?: admin_url( 'edit.php?post_type=page' );
-		wp_safe_redirect( add_query_arg( 'mc_access_updated', '1', $referer ) );
+		wp_safe_redirect( add_query_arg( 'kmbkmb_access_updated', '1', $referer ) );
 		exit;
 	}
 
@@ -74,7 +74,7 @@ class PagesListIntegration {
 	 * @return array<string, string>
 	 */
 	public function add_column( array $columns ): array {
-		$columns['mc_member_access'] = __( 'Member Access', 'membercraft' );
+		$columns['kmbkmb_member_access'] = __( 'Member Access', 'kmbk-member-engine' );
 		return $columns;
 	}
 
@@ -82,7 +82,7 @@ class PagesListIntegration {
 	 * Render status badge and one-click Add-to-Membership / Unlock button inside the column.
 	 */
 	public function render_column( string $column_name, int $post_id ): void {
-		if ( 'mc_member_access' !== $column_name ) {
+		if ( 'kmbkmb_member_access' !== $column_name ) {
 			return;
 		}
 
@@ -97,13 +97,13 @@ class PagesListIntegration {
 			$plans_by_id[ $p->id ] = $p->name;
 		}
 
-		$nonce = wp_create_nonce( 'mc_quick_protect_' . $post_id );
+		$nonce = wp_create_nonce( 'kmbkmb_quick_protect_' . $post_id );
 
 		if ( $enabled ) {
 			if ( 'logged_in' === $mode ) {
-				$label = __( 'Logged-In Users', 'membercraft' );
+				$label = __( 'Logged-In Users', 'kmbk-member-engine' );
 			} elseif ( 'any_member' === $mode ) {
-				$label = __( 'Any Active Member', 'membercraft' );
+				$label = __( 'Any Active Member', 'kmbk-member-engine' );
 			} else {
 				$names = array();
 				foreach ( $plan_ids as $pid ) {
@@ -111,12 +111,12 @@ class PagesListIntegration {
 						$names[] = $plans_by_id[ $pid ];
 					}
 				}
-				$label = ! empty( $names ) ? implode( ', ', $names ) : __( 'Members Only', 'membercraft' );
+				$label = ! empty( $names ) ? implode( ', ', $names ) : __( 'Members Only', 'kmbk-member-engine' );
 			}
 
 			$unlock_url = add_query_arg(
 				array(
-					'mc_quick_protect_action' => 'unlock',
+					'kmbkmb_quick_protect_action' => 'unlock',
 					'post_id'                 => $post_id,
 					'_wpnonce'                => $nonce,
 				),
@@ -124,30 +124,30 @@ class PagesListIntegration {
 			);
 
 			echo '<span style="display:inline-block;padding:2px 8px;border-radius:9999px;background:#e0e7ff;color:#3730a3;font-size:11px;font-weight:600;margin-bottom:4px;">&#128274; ' . esc_html( $label ) . '</span><br />';
-			echo '<a href="' . esc_url( $unlock_url ) . '" style="font-size:12px;color:#b91c1c;">' . esc_html__( 'Make Public', 'membercraft' ) . '</a>';
+			echo '<a href="' . esc_url( $unlock_url ) . '" style="font-size:12px;color:#b91c1c;">' . esc_html__( 'Make Public', 'kmbk-member-engine' ) . '</a>';
 			return;
 		}
 
 		// Public page: show quick one-click "Add to Membership" mini-control.
 		$base_url = add_query_arg(
 			array(
-				'mc_quick_protect_action' => 'assign',
+				'kmbkmb_quick_protect_action' => 'assign',
 				'post_id'                 => $post_id,
 				'_wpnonce'                => $nonce,
 			),
 			admin_url( 'edit.php' )
 		);
 		?>
-		<span style="color:#6b7280;font-size:12px;"><?php esc_html_e( 'Public', 'membercraft' ); ?></span>
+		<span style="color:#6b7280;font-size:12px;"><?php esc_html_e( 'Public', 'kmbk-member-engine' ); ?></span>
 		<div style="margin-top:4px;display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-			<select class="mc-quick-plan-select" style="max-width:130px;font-size:11px;min-height:26px;">
-				<option value="0"><?php esc_html_e( 'Logged-In Only', 'membercraft' ); ?></option>
+			<select class="kmbkmb-quick-plan-select" style="max-width:130px;font-size:11px;min-height:26px;">
+				<option value="0"><?php esc_html_e( 'Logged-In Only', 'kmbk-member-engine' ); ?></option>
 				<?php foreach ( $all_plans as $p ) : ?>
 					<option value="<?php echo esc_attr( (string) $p->id ); ?>"><?php echo esc_html( $p->name ); ?></option>
 				<?php endforeach; ?>
 			</select>
-			<a href="<?php echo esc_url( $base_url . '&mc_plan_id=0' ); ?>" data-base-url="<?php echo esc_attr( $base_url ); ?>" class="button button-small mc-quick-assign-btn">
-				+ <?php esc_html_e( 'Lock', 'membercraft' ); ?>
+			<a href="<?php echo esc_url( $base_url . '&kmbkmb_plan_id=0' ); ?>" data-base-url="<?php echo esc_attr( $base_url ); ?>" class="button button-small kmbkmb-quick-assign-btn">
+				+ <?php esc_html_e( 'Lock', 'kmbk-member-engine' ); ?>
 			</a>
 		</div>
 		<?php
