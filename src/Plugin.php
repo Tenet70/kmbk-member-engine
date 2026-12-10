@@ -11,9 +11,11 @@ namespace KMBKMemberEngine;
 
 use KMBKMemberEngine\Access\AccessManager;
 use KMBKMemberEngine\Access\ContentFilter;
+use KMBKMemberEngine\Access\MenuVisibility;
 use KMBKMemberEngine\Access\RestrictionMetaBox;
 use KMBKMemberEngine\Admin\AdminMenu;
 use KMBKMemberEngine\Admin\PagesListIntegration;
+use KMBKMemberEngine\Database\AccessRuleRepository;
 use KMBKMemberEngine\Database\MembershipRepository;
 use KMBKMemberEngine\Database\PaymentRepository;
 use KMBKMemberEngine\Database\PlanRepository;
@@ -33,31 +35,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class Plugin {
 
-	/**
-	 * Singleton instance.
-	 *
-	 * @var Plugin|null
-	 */
 	private static ?Plugin $instance = null;
-
-	/**
-	 * Whether boot() has run.
-	 *
-	 * @var bool
-	 */
-	private bool $booted = false;
+	private bool $booted             = false;
 
 	public PlanRepository $plans;
 	public MembershipRepository $memberships;
 	public PaymentRepository $payments;
+	public AccessRuleRepository $rules;
 	public GatewayManager $gateways;
 	public AccessManager $access;
 	public TemplateLoader $templates;
 	public EmailManager $emails;
 
-	/**
-	 * Return singleton instance.
-	 */
 	public static function instance(): self {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
@@ -65,14 +54,8 @@ final class Plugin {
 		return self::$instance;
 	}
 
-	/**
-	 * Private constructor.
-	 */
 	private function __construct() {}
 
-	/**
-	 * Initialize repositories, gateways, access control, frontend, and admin.
-	 */
 	public function boot(): void {
 		if ( $this->booted ) {
 			return;
@@ -85,20 +68,22 @@ final class Plugin {
 			dirname( KMBK_MEMBER_ENGINE_BASENAME ) . '/languages'
 		);
 
-		// Ensure schema is up to date after plugin upgrades.
 		if ( get_option( 'kmbk_member_engine_db_version' ) !== KMBK_MEMBER_ENGINE_DB_VERSION ) {
 			Schema::create_tables();
 			update_option( 'kmbk_member_engine_db_version', KMBK_MEMBER_ENGINE_DB_VERSION );
 		}
 
+		$this->maybe_migrate_legacy_meta();
+
 		// Core services.
 		$this->plans       = new PlanRepository();
 		$this->memberships = new MembershipRepository();
 		$this->payments    = new PaymentRepository();
+		$this->rules       = new AccessRuleRepository();
 		$this->templates   = new TemplateLoader();
 		$this->emails      = new EmailManager( $this->plans );
 		$this->gateways    = new GatewayManager( $this->plans, $this->memberships, $this->payments );
-		$this->access      = new AccessManager( $this->memberships, $this->plans );
+		$this->access      = new AccessManager( $this->memberships, $this->plans, $this->rules );
 
 		// Register hooks for lifecycle emails & cron expiration.
 		$this->emails->register_hooks();
@@ -107,52 +92,95 @@ final class Plugin {
 		// REST API webhooks & gateway return routes.
 		( new WebhookController( $this->gateways ) )->register_hooks();
 
-		// Access restriction & meta boxes.
+		// Access restriction, menu visibility & meta boxes.
 		( new ContentFilter( $this->access, $this->templates, $this->plans ) )->register_hooks();
 		( new RestrictionMetaBox( $this->plans ) )->register_hooks();
+		( new MenuVisibility( $this->access, $this->plans ) )->register_hooks();
 
 		// Frontend assets, shortcodes, checkout processing, and Gutenberg blocks.
 		( new Assets() )->register_hooks();
-		( new CheckoutHandler( $this->plans, $this->memberships, $this->gateways ) )->register_hooks();
+		( new CheckoutHandler( $this->plans, $this->memberships, $this->payments, $this->gateways, $this->templates ) )->register_hooks();
 		( new Shortcodes( $this->plans, $this->memberships, $this->payments, $this->gateways, $this->access, $this->templates ) )->register_hooks();
 		( new Blocks( $this->plans, $this->access, $this->templates ) )->register_hooks();
 
 		// Admin interface.
 		if ( is_admin() ) {
-			( new AdminMenu( $this->plans, $this->memberships, $this->payments, $this->gateways ) )->register_hooks();
+			( new AdminMenu( $this->plans, $this->memberships, $this->payments, $this->rules, $this->gateways ) )->register_hooks();
 			( new PagesListIntegration( $this->plans ) )->register_hooks();
+			add_action( 'admin_notices', array( $this, 'maybe_warn_legacy_plugin' ) );
 		}
 
-		/**
-		 * Fires after KMBK Member Engine has fully booted.
-		 *
-		 * @param Plugin $plugin Plugin instance.
-		 */
 		do_action( 'kmbk_member_engine_loaded', $this );
 	}
 
 	/**
-	 * Whether KMBK Member Engine Pro is installed and actively licensed.
+	 * One-time safe migration from legacy pre-rename _mc_* postmeta/usermeta keys to _kmbkmb_*.
 	 */
+	private function maybe_migrate_legacy_meta(): void {
+		if ( get_option( 'kmbk_member_engine_legacy_meta_migrated' ) ) {
+			return;
+		}
+		global $wpdb;
+		$post_keys = array(
+			'_mc_restrict_enabled'  => '_kmbkmb_restrict_enabled',
+			'_mc_restrict_mode'     => '_kmbkmb_restrict_mode',
+			'_mc_restrict_plans'    => '_kmbkmb_restrict_plans',
+			'_mc_restrict_action'   => '_kmbkmb_restrict_action',
+			'_mc_restrict_redirect' => '_kmbkmb_restrict_redirect',
+			'_mc_restrict_heading'  => '_kmbkmb_restrict_heading',
+			'_mc_restrict_message'  => '_kmbkmb_restrict_message',
+		);
+		foreach ( $post_keys as $old => $new ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->update( $wpdb->postmeta, array( 'meta_key' => $new ), array( 'meta_key' => $old ) );
+		}
+
+		// Migrate custom avatar & signup field usermeta.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->update( $wpdb->usermeta, array( 'meta_key' => '_kmbkmb_avatar_attachment_id' ), array( 'meta_key' => '_mc_avatar_attachment_id' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->query(
+			"UPDATE {$wpdb->usermeta} SET meta_key = REPLACE(meta_key, '_mc_field_', '_kmbkmb_field_') WHERE meta_key LIKE '\\_mc\\_field\\_%'"
+		);
+
+		update_option( 'kmbk_member_engine_legacy_meta_migrated', '1', false );
+	}
+
+	/**
+	 * Warn admins if an older pre-rename plugin copy is still active alongside KMBK Member Engine.
+	 */
+	public function maybe_warn_legacy_plugin(): void {
+		if ( ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+		$active = (array) get_option( 'active_plugins', array() );
+		foreach ( $active as $plugin_file ) {
+			if ( false !== stripos( (string) $plugin_file, 'membercraft' ) ) {
+				echo '<div class="notice notice-warning"><p>';
+				echo wp_kses_post(
+					__( '<strong>KMBK Member Engine:</strong> An older pre-rename plugin copy appears to still be active. Your membership restrictions and fields have been migrated automatically — please deactivate and delete the old copy under <strong>Plugins</strong> to avoid duplicate menus.', 'kmbk-member-engine' )
+				);
+				echo '</p></div>';
+				break;
+			}
+		}
+	}
+
 	public function is_pro(): bool {
 		return (bool) apply_filters( 'kmbk_member_engine_is_pro_active', false );
 	}
 
 	/**
-	 * Retrieve a general setting with default fallback.
-	 *
 	 * @param string $key     Setting key.
 	 * @param mixed  $default Default value.
 	 * @return mixed
 	 */
 	public function get_setting( string $key, $default = '' ) {
 		$settings = get_option( 'kmbk_member_engine_settings', array() );
-		return array_key_exists( $key, $settings ) ? $settings[ $key ] : $default;
+		return is_array( $settings ) && array_key_exists( $key, $settings ) ? $settings[ $key ] : $default;
 	}
 
 	/**
-	 * Retrieve style settings merged with defaults.
-	 *
 	 * @return array<string, mixed>
 	 */
 	public function get_style_settings(): array {
@@ -178,13 +206,6 @@ final class Plugin {
 		return wp_parse_args( is_array( $saved ) ? $saved : array(), $defaults );
 	}
 
-	/**
-	 * Format a monetary amount according to site settings.
-	 *
-	 * @param float       $amount   Amount value.
-	 * @param string|null $currency Optional currency code override.
-	 * @return string
-	 */
 	public function format_price( float $amount, ?string $currency = null ): string {
 		if ( $amount <= 0 ) {
 			return __( 'Free', 'kmbk-member-engine' );
@@ -207,18 +228,13 @@ final class Plugin {
 			$symbol = $symbols_map[ strtoupper( $currency ) ];
 		}
 
-		$formatted = number_format( $amount, 2 );
+		$decimals  = in_array( strtoupper( $code ), array( 'JPY', 'KRW', 'VND', 'CLP' ), true ) ? 0 : 2;
+		$formatted = number_format( $amount, $decimals );
 		$output    = ( 'after' === $position ) ? $formatted . $symbol : $symbol . $formatted;
 
 		return (string) apply_filters( 'kmbk_member_engine_format_price', $output, $amount, $code );
 	}
 
-	/**
-	 * Format a plan billing cycle label (e.g. "$19.00 / month").
-	 *
-	 * @param object $plan Plan object.
-	 * @return string
-	 */
 	public function format_plan_price( object $plan ): string {
 		if ( 'free' === $plan->type || (float) $plan->price <= 0 ) {
 			return __( 'Free', 'kmbk-member-engine' );
@@ -227,6 +243,15 @@ final class Plugin {
 		$price = $this->format_price( (float) $plan->price, (string) $plan->currency );
 
 		if ( 'one_time' === $plan->type ) {
+			$days = (int) ( $plan->duration_days ?? 0 );
+			if ( $days > 0 ) {
+				return sprintf(
+					/* translators: 1: price, 2: days */
+					__( '%1$s (%2$d-day pass)', 'kmbk-member-engine' ),
+					$price,
+					$days
+				);
+			}
 			return sprintf(
 				/* translators: %s: formatted price */
 				__( '%s one-time', 'kmbk-member-engine' ),
@@ -236,62 +261,46 @@ final class Plugin {
 
 		$count    = max( 1, (int) $plan->billing_interval_count );
 		$interval = (string) $plan->billing_interval;
+		$label    = ( 1 === $count )
+			? sprintf( '%s / %s', $price, $interval )
+			: sprintf( '%s / %d %ss', $price, $count, $interval );
 
-		if ( 1 === $count ) {
-			return sprintf( '%s / %s', $price, $interval );
+		$setup = (float) ( $plan->setup_fee ?? 0 );
+		if ( $setup > 0 ) {
+			$label .= sprintf(
+				/* translators: %s: setup fee */
+				__( ' + %s setup', 'kmbk-member-engine' ),
+				$this->format_price( $setup, (string) $plan->currency )
+			);
 		}
 
-		return sprintf( '%s / %d %ss', $price, $count, $interval );
+		return $label;
 	}
 
-	/**
-	 * Get the checkout page URL (optionally with a plan slug).
-	 *
-	 * @param string|null $plan_slug Optional plan slug.
-	 * @return string
-	 */
 	public function get_checkout_url( ?string $plan_slug = null ): string {
 		$page_id = (int) $this->get_setting( 'checkout_page_id', 0 );
 		$url     = $page_id ? get_permalink( $page_id ) : home_url( '/' );
-
 		if ( ! $url ) {
 			$url = home_url( '/' );
 		}
-
 		if ( $plan_slug ) {
 			$url = add_query_arg( 'kmbkmb_plan', rawurlencode( $plan_slug ), $url );
 		}
-
 		return (string) apply_filters( 'kmbk_member_engine_checkout_url', $url, $plan_slug );
 	}
 
-	/**
-	 * Get the pricing/join page URL.
-	 *
-	 * @return string
-	 */
 	public function get_pricing_url(): string {
 		$page_id = (int) $this->get_setting( 'pricing_page_id', 0 );
 		$url     = $page_id ? get_permalink( $page_id ) : home_url( '/' );
 		return (string) apply_filters( 'kmbk_member_engine_pricing_url', $url ?: home_url( '/' ) );
 	}
 
-	/**
-	 * Get the member account page URL.
-	 *
-	 * @return string
-	 */
 	public function get_account_url(): string {
 		$page_id = (int) $this->get_setting( 'account_page_id', 0 );
 		$url     = $page_id ? get_permalink( $page_id ) : home_url( '/' );
 		return (string) apply_filters( 'kmbk_member_engine_account_url', $url ?: home_url( '/' ) );
 	}
 
-	/**
-	 * Get the custom member profile page URL (falls back to Account page).
-	 *
-	 * @return string
-	 */
 	public function get_profile_url(): string {
 		$page_id = (int) $this->get_setting( 'profile_page_id', 0 );
 		if ( $page_id && get_permalink( $page_id ) ) {
@@ -300,12 +309,6 @@ final class Plugin {
 		return (string) apply_filters( 'kmbk_member_engine_profile_url', $this->get_account_url() );
 	}
 
-	/**
-	 * Get the login page URL.
-	 *
-	 * @param string $redirect Optional redirect URL after login.
-	 * @return string
-	 */
 	public function get_login_url( string $redirect = '' ): string {
 		$page_id = (int) $this->get_setting( 'login_page_id', 0 );
 		if ( $page_id && get_permalink( $page_id ) ) {
@@ -316,5 +319,13 @@ final class Plugin {
 			return (string) $url;
 		}
 		return wp_login_url( $redirect );
+	}
+
+	public function get_lost_password_url(): string {
+		$page_id = (int) $this->get_setting( 'lost_password_page_id', 0 );
+		if ( $page_id && get_permalink( $page_id ) ) {
+			return (string) get_permalink( $page_id );
+		}
+		return wp_lostpassword_url();
 	}
 }

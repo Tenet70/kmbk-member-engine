@@ -1,8 +1,12 @@
 <?php
 /**
- * Stripe Payment Gateway (Checkout Sessions + Billing Portal + Webhooks).
+ * Stripe Payment Gateway (Checkout Sessions + Instant Return Verification + Billing Portal + Webhooks).
  *
- * Uses WordPress's native HTTP API — zero external SDK conflicts.
+ * Security-hardened in v1.1.0:
+ *  - Rejects unsigned webhooks when webhook_secret is missing.
+ *  - Verifies Checkout Session immediately on return URL (no stuck Pending state).
+ *  - Supports Cancel at Period End + Resume Subscription.
+ *  - Respects zero-decimal currencies, Setup Fees, Coupons/Promo codes, and Automatic Tax.
  *
  * @package KMBKMemberEngine\Gateways
  */
@@ -28,7 +32,7 @@ class StripeGateway extends AbstractGateway {
 	}
 
 	public function get_description(): string {
-		return __( 'Accept one-time and recurring memberships via Stripe Checkout with built-in Customer Billing Portal.', 'kmbk-member-engine' );
+		return __( 'Accept one-time and recurring memberships via Stripe Checkout with Customer Billing Portal, Cancel-at-Period-End, and Automatic Tax.', 'kmbk-member-engine' );
 	}
 
 	public function is_configured(): bool {
@@ -37,45 +41,63 @@ class StripeGateway extends AbstractGateway {
 
 	public function get_settings_fields(): array {
 		return array(
-			'enabled'              => array(
+			'enabled'                 => array(
 				'label'   => __( 'Enable Stripe', 'kmbk-member-engine' ),
 				'type'    => 'checkbox',
 				'default' => 0,
 			),
-			'test_mode'            => array(
+			'test_mode'               => array(
 				'label'   => __( 'Test Mode', 'kmbk-member-engine' ),
 				'type'    => 'checkbox',
 				'default' => 1,
 			),
-			'test_publishable_key' => array(
+			'test_publishable_key'    => array(
 				'label'       => __( 'Test Publishable Key', 'kmbk-member-engine' ),
 				'type'        => 'text',
 				'placeholder' => 'pk_test_...',
 			),
-			'test_secret_key'      => array(
+			'test_secret_key'         => array(
 				'label'       => __( 'Test Secret Key', 'kmbk-member-engine' ),
 				'type'        => 'password',
 				'placeholder' => 'sk_test_...',
 			),
-			'live_publishable_key' => array(
+			'live_publishable_key'    => array(
 				'label'       => __( 'Live Publishable Key', 'kmbk-member-engine' ),
 				'type'        => 'text',
 				'placeholder' => 'pk_live_...',
 			),
-			'live_secret_key'      => array(
+			'live_secret_key'         => array(
 				'label'       => __( 'Live Secret Key', 'kmbk-member-engine' ),
 				'type'        => 'password',
 				'placeholder' => 'sk_live_...',
 			),
-			'webhook_secret'       => array(
-				'label'       => __( 'Webhook Signing Secret', 'kmbk-member-engine' ),
+			'webhook_secret'          => array(
+				'label'       => __( 'Webhook Signing Secret (Required for Webhooks)', 'kmbk-member-engine' ),
 				'type'        => 'password',
 				'placeholder' => 'whsec_...',
 				'description' => sprintf(
 					/* translators: %s: webhook URL */
-					__( 'Add this endpoint in Stripe Dashboard → Developers → Webhooks: %s', 'kmbk-member-engine' ),
+					__( 'Required to securely verify Stripe webhooks. Add this endpoint in Stripe Dashboard → Developers → Webhooks: %s', 'kmbk-member-engine' ),
 					'<code>' . esc_html( $this->get_webhook_url() ) . '</code>'
 				),
+			),
+			'automatic_tax'           => array(
+				'label'       => __( 'Stripe Automatic Tax', 'kmbk-member-engine' ),
+				'type'        => 'checkbox',
+				'default'     => 0,
+				'description' => __( 'Let Stripe automatically calculate VAT / GST / Sales Tax at Checkout.', 'kmbk-member-engine' ),
+			),
+			'allow_promotion_codes'   => array(
+				'label'       => __( 'Allow Stripe Promotion Codes', 'kmbk-member-engine' ),
+				'type'        => 'checkbox',
+				'default'     => 1,
+				'description' => __( 'Show Stripe’s native promo code field on Checkout in addition to KMBK Member Engine coupons.', 'kmbk-member-engine' ),
+			),
+			'cancel_at_period_end'    => array(
+				'label'       => __( 'Cancel Subscriptions at Period End', 'kmbk-member-engine' ),
+				'type'        => 'checkbox',
+				'default'     => 1,
+				'description' => __( 'When members cancel, keep their paid access active until the end of their current billing cycle (recommended).', 'kmbk-member-engine' ),
 			),
 		);
 	}
@@ -88,9 +110,13 @@ class StripeGateway extends AbstractGateway {
 			return new \WP_Error( 'kmbkmb_stripe_unconfigured', __( 'Stripe is not configured yet.', 'kmbk-member-engine' ) );
 		}
 
-		$is_recurring = ( 'recurring' === $plan->type );
-		$currency     = strtolower( (string) $plan->currency );
-		$unit_amount  = $this->to_minor_units( (float) $plan->price, (string) $plan->currency );
+		$is_recurring    = ( 'recurring' === $plan->type );
+		$currency        = strtolower( (string) $plan->currency );
+		$effective_price = isset( $args['final_price'] ) ? max( 0.0, (float) $args['final_price'] ) : (float) $plan->price;
+		$setup_fee       = isset( $args['setup_fee'] ) ? max( 0.0, (float) $args['setup_fee'] ) : (float) ( $plan->setup_fee ?? 0.0 );
+		$tax_amount      = isset( $args['tax_amount'] ) ? max( 0.0, (float) $args['tax_amount'] ) : 0.0;
+		$coupon_code     = (string) ( $args['coupon_code'] ?? '' );
+		$unit_amount     = $this->to_minor_units( $effective_price, (string) $plan->currency );
 
 		$success_url = ! empty( $plan->redirect_url )
 			? add_query_arg(
@@ -98,7 +124,7 @@ class StripeGateway extends AbstractGateway {
 					'kmbkmb_return'     => 'success',
 					'kmbkmb_gateway'    => 'stripe',
 					'kmbkmb_membership' => $membership_id,
-					'session_id'    => '{CHECKOUT_SESSION_ID}',
+					'session_id'        => '{CHECKOUT_SESSION_ID}',
 				),
 				(string) $plan->redirect_url
 			)
@@ -107,33 +133,62 @@ class StripeGateway extends AbstractGateway {
 		$cancel_url = (string) ( $args['cancel_url'] ?? $this->build_return_url( $membership_id, 'cancel' ) );
 
 		$body = array(
-			'mode'                        => $is_recurring ? 'subscription' : 'payment',
-			'success_url'                 => $success_url,
-			'cancel_url'                  => $cancel_url,
-			'customer_email'              => $user->user_email,
-			'client_reference_id'         => (string) $membership_id,
-			'metadata[membership_id]'     => (string) $membership_id,
-			'metadata[plan_id]'           => (string) $plan->id,
-			'metadata[user_id]'           => (string) $user->ID,
-			'line_items[0][quantity]'     => '1',
+			'mode'                    => $is_recurring ? 'subscription' : 'payment',
+			'success_url'             => $success_url,
+			'cancel_url'              => $cancel_url,
+			'customer_email'          => $user->user_email,
+			'client_reference_id'     => (string) $membership_id,
+			'metadata[membership_id]' => (string) $membership_id,
+			'metadata[plan_id]'       => (string) $plan->id,
+			'metadata[user_id]'       => (string) $user->ID,
+			'metadata[coupon_code]'   => $coupon_code,
+			'metadata[discount]'      => number_format( (float) ( $args['discount_amount'] ?? 0 ), 2, '.', '' ),
+			'metadata[tax]'           => number_format( $tax_amount, 2, '.', '' ),
 		);
 
+		$line_idx        = 0;
 		$stripe_price_id = (string) ( $plan->gateway_meta['stripe']['price_id'] ?? '' );
 
-		if ( '' !== $stripe_price_id ) {
-			$body['line_items[0][price]'] = $stripe_price_id;
+		// Only use raw Stripe Price ID override when no KMBK coupon discounted the price.
+		if ( '' !== $stripe_price_id && '' === $coupon_code ) {
+			$body[ "line_items[{$line_idx}][price]" ]    = $stripe_price_id;
+			$body[ "line_items[{$line_idx}][quantity]" ] = '1';
 		} else {
-			$body['line_items[0][price_data][currency]']               = $currency;
-			$body['line_items[0][price_data][unit_amount]']            = (string) $unit_amount;
-			$body['line_items[0][price_data][product_data][name]']     = $plan->name;
+			$body[ "line_items[{$line_idx}][quantity]" ]                               = '1';
+			$body[ "line_items[{$line_idx}][price_data][currency]" ]                   = $currency;
+			$body[ "line_items[{$line_idx}][price_data][unit_amount]" ]                = (string) $unit_amount;
+			$body[ "line_items[{$line_idx}][price_data][product_data][name]" ]         = $plan->name;
 			if ( ! empty( $plan->description ) ) {
-				$body['line_items[0][price_data][product_data][description]'] = wp_strip_all_tags( (string) $plan->description );
+				$body[ "line_items[{$line_idx}][price_data][product_data][description]" ] = wp_strip_all_tags( (string) $plan->description );
 			}
-
 			if ( $is_recurring ) {
-				$body['line_items[0][price_data][recurring][interval]']       = $plan->billing_interval;
-				$body['line_items[0][price_data][recurring][interval_count]'] = (string) $plan->billing_interval_count;
+				$body[ "line_items[{$line_idx}][price_data][recurring][interval]" ]       = $plan->billing_interval;
+				$body[ "line_items[{$line_idx}][price_data][recurring][interval_count]" ] = (string) $plan->billing_interval_count;
 			}
+		}
+		++$line_idx;
+
+		// Optional one-time Setup / Initiation Fee.
+		if ( $setup_fee > 0 ) {
+			$body[ "line_items[{$line_idx}][quantity]" ]                       = '1';
+			$body[ "line_items[{$line_idx}][price_data][currency]" ]           = $currency;
+			$body[ "line_items[{$line_idx}][price_data][unit_amount]" ]        = (string) $this->to_minor_units( $setup_fee, (string) $plan->currency );
+			$body[ "line_items[{$line_idx}][price_data][product_data][name]" ] = __( 'One-Time Setup Fee', 'kmbk-member-engine' );
+			++$line_idx;
+		}
+
+		// Optional configured Tax line item (when Stripe Automatic Tax is off).
+		if ( ! empty( $this->get_option( 'automatic_tax', 0 ) ) ) {
+			$body['automatic_tax[enabled]'] = 'true';
+		} elseif ( $tax_amount > 0 ) {
+			$body[ "line_items[{$line_idx}][quantity]" ]                       = '1';
+			$body[ "line_items[{$line_idx}][price_data][currency]" ]           = $currency;
+			$body[ "line_items[{$line_idx}][price_data][unit_amount]" ]        = (string) $this->to_minor_units( $tax_amount, (string) $plan->currency );
+			$body[ "line_items[{$line_idx}][price_data][product_data][name]" ] = __( 'Tax', 'kmbk-member-engine' );
+		}
+
+		if ( '' === $coupon_code && ! empty( $this->get_option( 'allow_promotion_codes', 1 ) ) ) {
+			$body['allow_promotion_codes'] = 'true';
 		}
 
 		if ( $is_recurring ) {
@@ -161,6 +216,7 @@ class StripeGateway extends AbstractGateway {
 				'gateway' => 'stripe',
 				'meta'    => array(
 					'stripe_session_id' => (string) ( $response['id'] ?? '' ),
+					'coupon_code'       => $coupon_code,
 				),
 			)
 		);
@@ -172,14 +228,51 @@ class StripeGateway extends AbstractGateway {
 	}
 
 	/**
-	 * Verify and process Stripe Webhook events.
+	 * Immediately verify Stripe Checkout Session on browser return so paying members never wait on slow webhooks.
+	 */
+	public function handle_return( array $query_params ) {
+		$membership_id = absint( $query_params['kmbkmb_membership'] ?? 0 );
+		$session_id    = sanitize_text_field( (string) ( $query_params['session_id'] ?? '' ) );
+		if ( ! $membership_id || '' === $session_id || ! $this->is_configured() ) {
+			return false;
+		}
+
+		$membership = $this->memberships->find( $membership_id );
+		if ( ! $membership || 'active' === $membership->status ) {
+			return true;
+		}
+
+		$session = $this->stripe_request( 'GET', '/checkout/sessions/' . rawurlencode( $session_id ) );
+		if ( is_wp_error( $session ) ) {
+			return false;
+		}
+
+		$ref_id = absint( $session['metadata']['membership_id'] ?? $session['client_reference_id'] ?? 0 );
+		if ( $ref_id !== $membership_id ) {
+			return false;
+		}
+
+		$this->process_checkout_completed( $session );
+		return true;
+	}
+
+	/**
+	 * Verify and process Stripe Webhook events (strictly requires configured webhook_secret).
 	 */
 	public function handle_webhook( \WP_REST_Request $request ) {
 		$payload   = $request->get_body();
 		$sig_hdr   = (string) $request->get_header( 'stripe-signature' );
-		$wh_secret = (string) $this->get_option( 'webhook_secret', '' );
+		$wh_secret = trim( (string) $this->get_option( 'webhook_secret', '' ) );
 
-		if ( '' !== $wh_secret && ! $this->verify_signature( $payload, $sig_hdr, $wh_secret ) ) {
+		if ( '' === $wh_secret ) {
+			return new \WP_Error(
+				'kmbkmb_stripe_no_secret',
+				__( 'Stripe webhook signing secret is not configured. Rejecting unverified webhook.', 'kmbk-member-engine' ),
+				array( 'status' => 401 )
+			);
+		}
+
+		if ( ! $this->verify_signature( $payload, $sig_hdr, $wh_secret ) ) {
 			return new \WP_Error( 'kmbkmb_stripe_bad_sig', __( 'Invalid Stripe webhook signature.', 'kmbk-member-engine' ), array( 'status' => 400 ) );
 		}
 
@@ -217,11 +310,28 @@ class StripeGateway extends AbstractGateway {
 	}
 
 	/**
-	 * Cancel a Stripe subscription.
+	 * Cancel a Stripe subscription (defaults to Cancel at Period End when enabled in settings).
 	 */
 	public function cancel_subscription( object $membership ) {
 		if ( empty( $membership->gateway_subscription_id ) ) {
 			$this->memberships->cancel( $membership->id );
+			return true;
+		}
+
+		$at_period_end = ! empty( $this->get_option( 'cancel_at_period_end', 1 ) );
+
+		if ( $at_period_end ) {
+			$result = $this->stripe_request(
+				'POST',
+				'/subscriptions/' . rawurlencode( (string) $membership->gateway_subscription_id ),
+				array( 'cancel_at_period_end' => 'true' )
+			);
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+			$period_end = ! empty( $result['current_period_end'] ) ? gmdate( 'Y-m-d H:i:s', (int) $result['current_period_end'] ) : $membership->expires_at;
+			$this->memberships->update( $membership->id, array( 'expires_at' => $period_end ) );
+			$this->memberships->schedule_cancel( $membership->id );
 			return true;
 		}
 
@@ -235,6 +345,28 @@ class StripeGateway extends AbstractGateway {
 		}
 
 		$this->memberships->cancel( $membership->id );
+		return true;
+	}
+
+	/**
+	 * Resume a Stripe subscription previously set to cancel at period end.
+	 */
+	public function resume_subscription( object $membership ) {
+		if ( empty( $membership->gateway_subscription_id ) ) {
+			$this->memberships->resume( (int) $membership->id );
+			return true;
+		}
+
+		$result = $this->stripe_request(
+			'POST',
+			'/subscriptions/' . rawurlencode( (string) $membership->gateway_subscription_id ),
+			array( 'cancel_at_period_end' => 'false' )
+		);
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		$this->memberships->resume( (int) $membership->id );
 		return true;
 	}
 
@@ -263,8 +395,6 @@ class StripeGateway extends AbstractGateway {
 	}
 
 	/**
-	 * Handle checkout.session.completed event.
-	 *
 	 * @param array<string, mixed> $session Stripe Checkout Session object.
 	 */
 	private function process_checkout_completed( array $session ): void {
@@ -281,20 +411,29 @@ class StripeGateway extends AbstractGateway {
 		$customer_id     = (string) ( $session['customer'] ?? '' );
 		$subscription_id = (string) ( $session['subscription'] ?? '' );
 		$payment_status  = (string) ( $session['payment_status'] ?? '' );
+		$is_paid         = ( 'paid' === $payment_status || 'no_payment_required' === $payment_status );
 
-		$status = ( 'paid' === $payment_status || 'no_payment_required' === $payment_status ) ? 'active' : 'pending';
+		if ( $is_paid ) {
+			$this->memberships->activate(
+				$membership_id,
+				array(
+					'gateway_customer_id'     => $customer_id,
+					'gateway_subscription_id' => $subscription_id,
+				)
+			);
+		} else {
+			$this->memberships->update(
+				$membership_id,
+				array(
+					'status'                  => 'pending',
+					'gateway_customer_id'     => $customer_id,
+					'gateway_subscription_id' => $subscription_id,
+				)
+			);
+		}
 
-		$this->memberships->update(
-			$membership_id,
-			array(
-				'status'                  => $status,
-				'started_at'              => current_time( 'mysql', true ),
-				'gateway_customer_id'     => $customer_id,
-				'gateway_subscription_id' => $subscription_id,
-			)
-		);
-
-		$amount_total = isset( $session['amount_total'] ) ? ( (float) $session['amount_total'] / 100 ) : 0.0;
+		$currency     = strtoupper( (string) ( $session['currency'] ?? 'USD' ) );
+		$amount_total = isset( $session['amount_total'] ) ? $this->from_minor_units( (int) $session['amount_total'], $currency ) : 0.0;
 		$tx_id        = (string) ( $session['payment_intent'] ?? $session['id'] ?? '' );
 
 		if ( $amount_total > 0 && '' !== $tx_id ) {
@@ -306,7 +445,10 @@ class StripeGateway extends AbstractGateway {
 					'gateway'                => 'stripe',
 					'gateway_transaction_id' => $tx_id,
 					'amount'                 => $amount_total,
-					'currency'               => strtoupper( (string) ( $session['currency'] ?? 'USD' ) ),
+					'discount_amount'        => (float) ( $session['metadata']['discount'] ?? 0 ),
+					'tax_amount'             => (float) ( $session['metadata']['tax'] ?? 0 ),
+					'coupon_code'            => (string) ( $session['metadata']['coupon_code'] ?? '' ),
+					'currency'               => $currency,
 					'status'                 => 'completed',
 				)
 			);
@@ -314,8 +456,6 @@ class StripeGateway extends AbstractGateway {
 	}
 
 	/**
-	 * Handle invoice.payment_succeeded for recurring renewals.
-	 *
 	 * @param array<string, mixed> $invoice Stripe Invoice object.
 	 */
 	private function process_invoice_paid( array $invoice ): void {
@@ -339,7 +479,8 @@ class StripeGateway extends AbstractGateway {
 			)
 		);
 
-		$amount_paid = isset( $invoice['amount_paid'] ) ? ( (float) $invoice['amount_paid'] / 100 ) : 0.0;
+		$currency    = strtoupper( (string) ( $invoice['currency'] ?? 'USD' ) );
+		$amount_paid = isset( $invoice['amount_paid'] ) ? $this->from_minor_units( (int) $invoice['amount_paid'], $currency ) : 0.0;
 		$tx_id       = (string) ( $invoice['payment_intent'] ?? $invoice['id'] ?? '' );
 
 		if ( $amount_paid > 0 && '' !== $tx_id ) {
@@ -351,7 +492,7 @@ class StripeGateway extends AbstractGateway {
 					'gateway'                => 'stripe',
 					'gateway_transaction_id' => $tx_id,
 					'amount'                 => $amount_paid,
-					'currency'               => strtoupper( (string) ( $invoice['currency'] ?? 'USD' ) ),
+					'currency'               => $currency,
 					'status'                 => 'completed',
 				)
 			);
@@ -359,8 +500,6 @@ class StripeGateway extends AbstractGateway {
 	}
 
 	/**
-	 * Handle invoice.payment_failed event.
-	 *
 	 * @param array<string, mixed> $invoice Stripe Invoice object.
 	 */
 	private function process_invoice_failed( array $invoice ): void {
@@ -372,12 +511,11 @@ class StripeGateway extends AbstractGateway {
 		$membership = $this->memberships->find_by_gateway_subscription( 'stripe', $sub_id );
 		if ( $membership ) {
 			$this->memberships->update( $membership->id, array( 'status' => 'past_due' ) );
+			do_action( 'kmbk_member_engine_payment_failed', $membership->id, $membership->user_id, $membership->plan_id, $invoice );
 		}
 	}
 
 	/**
-	 * Handle customer.subscription.updated event.
-	 *
 	 * @param array<string, mixed> $sub Stripe Subscription object.
 	 */
 	private function process_subscription_updated( array $sub ): void {
@@ -407,15 +545,14 @@ class StripeGateway extends AbstractGateway {
 		$this->memberships->update(
 			$membership->id,
 			array(
-				'status'     => $mapped,
-				'expires_at' => $period_end,
+				'status'               => $mapped,
+				'expires_at'           => $period_end,
+				'cancel_at_period_end' => ! empty( $sub['cancel_at_period_end'] ) ? 1 : 0,
 			)
 		);
 	}
 
 	/**
-	 * Handle customer.subscription.deleted event.
-	 *
 	 * @param array<string, mixed> $sub Stripe Subscription object.
 	 */
 	private function process_subscription_deleted( array $sub ): void {
@@ -430,9 +567,6 @@ class StripeGateway extends AbstractGateway {
 		}
 	}
 
-	/**
-	 * Verify Stripe-Signature header using HMAC-SHA256 with 5-minute replay tolerance.
-	 */
 	private function verify_signature( string $payload, string $sig_header, string $secret ): bool {
 		if ( '' === $sig_header ) {
 			return false;
@@ -473,11 +607,7 @@ class StripeGateway extends AbstractGateway {
 	}
 
 	/**
-	 * Perform an authenticated Stripe API request.
-	 *
-	 * @param string               $method HTTP method.
-	 * @param string               $path   API path starting with /.
-	 * @param array<string, mixed> $body   Form-encoded body parameters.
+	 * @param array<string, mixed> $body Form-encoded body parameters.
 	 * @return array<string, mixed>|\WP_Error
 	 */
 	private function stripe_request( string $method, string $path, array $body = array() ) {
@@ -496,9 +626,6 @@ class StripeGateway extends AbstractGateway {
 		return $this->http_request( self::API_BASE . $path, $args );
 	}
 
-	/**
-	 * Retrieve active secret key based on test/live mode.
-	 */
 	private function get_secret_key(): string {
 		$key = $this->is_test_mode() ? 'test_secret_key' : 'live_secret_key';
 		return trim( (string) $this->get_option( $key, '' ) );

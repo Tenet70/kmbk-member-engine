@@ -244,8 +244,11 @@ class PlanRepository {
 	private function hydrate( object $row ): object {
 		$row->id                     = (int) $row->id;
 		$row->price                  = (float) $row->price;
+		$row->setup_fee              = isset( $row->setup_fee ) ? (float) $row->setup_fee : 0.0;
 		$row->billing_interval_count = max( 1, (int) $row->billing_interval_count );
+		$row->duration_days          = isset( $row->duration_days ) ? max( 0, (int) $row->duration_days ) : 0;
 		$row->trial_days             = max( 0, (int) $row->trial_days );
+		$row->seat_limit             = isset( $row->seat_limit ) ? max( 0, (int) $row->seat_limit ) : 0;
 		$row->is_featured            = (bool) $row->is_featured;
 		$row->sort_order             = (int) $row->sort_order;
 
@@ -281,8 +284,10 @@ class PlanRepository {
 		}
 
 		$price = isset( $data['price'] ) ? max( 0.0, (float) $data['price'] ) : ( $existing ? (float) $existing->price : 0.0 );
+		$setup_fee = isset( $data['setup_fee'] ) ? max( 0.0, (float) $data['setup_fee'] ) : ( $existing ? (float) ( $existing->setup_fee ?? 0.0 ) : 0.0 );
 		if ( 'free' === $type ) {
-			$price = 0.0;
+			$price     = 0.0;
+			$setup_fee = 0.0;
 		}
 
 		$allowed_intervals = array( 'day', 'week', 'month', 'year' );
@@ -317,10 +322,13 @@ class PlanRepository {
 			'is_featured'            => ! empty( $data['is_featured'] ) ? 1 : 0,
 			'type'                   => $type,
 			'price'                  => number_format( $price, 2, '.', '' ),
+			'setup_fee'              => number_format( $setup_fee, 2, '.', '' ),
 			'currency'               => strtoupper( sanitize_text_field( (string) ( $data['currency'] ?? ( $existing ? $existing->currency : kmbk_member_engine()->get_setting( 'currency', 'USD' ) ) ) ) ),
 			'billing_interval'       => $interval,
 			'billing_interval_count' => max( 1, (int) ( $data['billing_interval_count'] ?? ( $existing ? $existing->billing_interval_count : 1 ) ) ),
+			'duration_days'          => max( 0, (int) ( $data['duration_days'] ?? ( $existing ? ( $existing->duration_days ?? 0 ) : 0 ) ) ),
 			'trial_days'             => max( 0, (int) ( $data['trial_days'] ?? ( $existing ? $existing->trial_days : 0 ) ) ),
+			'seat_limit'             => max( 0, (int) ( $data['seat_limit'] ?? ( $existing ? ( $existing->seat_limit ?? 0 ) : 0 ) ) ),
 			'wp_role'                => isset( $data['wp_role'] ) ? sanitize_key( (string) $data['wp_role'] ) : ( $existing ? $existing->wp_role : '' ),
 			'redirect_url'           => isset( $data['redirect_url'] ) ? esc_url_raw( (string) $data['redirect_url'] ) : ( $existing ? $existing->redirect_url : '' ),
 			'status'                 => ( isset( $data['status'] ) && 'inactive' === $data['status'] ) ? 'inactive' : 'active',

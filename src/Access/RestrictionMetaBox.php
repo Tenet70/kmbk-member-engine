@@ -56,14 +56,15 @@ class RestrictionMetaBox {
 	public function render_meta_box( \WP_Post $post ): void {
 		wp_nonce_field( 'kmbk_member_engine_save_restriction', 'kmbk_member_engine_restriction_nonce' );
 
-		$enabled      = (bool) get_post_meta( $post->ID, '_mc_restrict_enabled', true );
-		$mode         = (string) ( get_post_meta( $post->ID, '_mc_restrict_mode', true ) ?: 'plans' );
-		$selected_ids = get_post_meta( $post->ID, '_mc_restrict_plans', true );
+		$enabled      = (bool) get_post_meta( $post->ID, '_kmbkmb_restrict_enabled', true );
+		$mode         = (string) ( get_post_meta( $post->ID, '_kmbkmb_restrict_mode', true ) ?: 'plans' );
+		$selected_ids = get_post_meta( $post->ID, '_kmbkmb_restrict_plans', true );
 		$selected_ids = is_array( $selected_ids ) ? array_map( 'absint', $selected_ids ) : array();
-		$action       = (string) ( get_post_meta( $post->ID, '_mc_restrict_action', true ) ?: 'paywall' );
-		$redirect     = (string) get_post_meta( $post->ID, '_mc_restrict_redirect', true );
-		$heading      = (string) get_post_meta( $post->ID, '_mc_restrict_heading', true );
-		$message      = (string) get_post_meta( $post->ID, '_mc_restrict_message', true );
+		$action       = (string) ( get_post_meta( $post->ID, '_kmbkmb_restrict_action', true ) ?: 'paywall' );
+		$redirect     = (string) get_post_meta( $post->ID, '_kmbkmb_restrict_redirect', true );
+		$heading      = (string) get_post_meta( $post->ID, '_kmbkmb_restrict_heading', true );
+		$message      = (string) get_post_meta( $post->ID, '_kmbkmb_restrict_message', true );
+		$drip_days    = absint( get_post_meta( $post->ID, '_kmbkmb_drip_days', true ) );
 
 		$all_plans = $this->plans->all( array( 'status' => 'active' ) );
 		?>
@@ -124,6 +125,14 @@ class RestrictionMetaBox {
 				<label for="kmbkmb_restrict_message"><?php esc_html_e( 'Custom Paywall Message (optional):', 'kmbk-member-engine' ); ?></label><br />
 				<textarea id="kmbkmb_restrict_message" name="kmbkmb_restrict_message" rows="3" style="width:100%;"><?php echo esc_textarea( $message ); ?></textarea>
 			</p>
+
+			<?php if ( kmbk_member_engine()->is_pro() ) : ?>
+				<p>
+					<label for="kmbkmb_drip_days"><strong><?php esc_html_e( 'Content Drip Delay (Days, Pro):', 'kmbk-member-engine' ); ?></strong></label><br />
+					<input type="number" id="kmbkmb_drip_days" name="kmbkmb_drip_days" min="0" value="<?php echo esc_attr( (string) $drip_days ); ?>" style="width:100%;" />
+					<span class="description"><?php esc_html_e( '0 = unlock immediately upon joining; e.g. 7 = unlock 7 days after member joins.', 'kmbk-member-engine' ); ?></span>
+				</p>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
@@ -149,32 +158,36 @@ class RestrictionMetaBox {
 		}
 
 		$enabled = ! empty( $_POST['kmbkmb_restrict_enabled'] ) ? 1 : 0;
-		update_post_meta( $post_id, '_mc_restrict_enabled', $enabled );
+		update_post_meta( $post_id, '_kmbkmb_restrict_enabled', $enabled );
 
 		$mode = sanitize_key( (string) wp_unslash( $_POST['kmbkmb_restrict_mode'] ?? 'plans' ) );
 		if ( ! in_array( $mode, array( 'plans', 'any_member', 'logged_in' ), true ) ) {
 			$mode = 'plans';
 		}
-		update_post_meta( $post_id, '_mc_restrict_mode', $mode );
+		update_post_meta( $post_id, '_kmbkmb_restrict_mode', $mode );
 
 		$raw_plans = isset( $_POST['kmbkmb_restrict_plans'] ) && is_array( $_POST['kmbkmb_restrict_plans'] )
 			? array_map( 'absint', wp_unslash( $_POST['kmbkmb_restrict_plans'] ) )
 			: array();
-		update_post_meta( $post_id, '_mc_restrict_plans', array_values( array_filter( $raw_plans ) ) );
+		update_post_meta( $post_id, '_kmbkmb_restrict_plans', array_values( array_filter( $raw_plans ) ) );
 
 		$action = sanitize_key( (string) wp_unslash( $_POST['kmbkmb_restrict_action'] ?? 'paywall' ) );
 		if ( ! in_array( $action, array( 'paywall', 'redirect_login', 'teaser', 'redirect' ), true ) ) {
 			$action = 'paywall';
 		}
-		update_post_meta( $post_id, '_mc_restrict_action', $action );
+		update_post_meta( $post_id, '_kmbkmb_restrict_action', $action );
 
 		$redirect = esc_url_raw( (string) wp_unslash( $_POST['kmbkmb_restrict_redirect'] ?? '' ) );
-		update_post_meta( $post_id, '_mc_restrict_redirect', $redirect );
+		update_post_meta( $post_id, '_kmbkmb_restrict_redirect', $redirect );
 
 		$heading = sanitize_text_field( (string) wp_unslash( $_POST['kmbkmb_restrict_heading'] ?? '' ) );
-		update_post_meta( $post_id, '_mc_restrict_heading', $heading );
+		update_post_meta( $post_id, '_kmbkmb_restrict_heading', $heading );
 
 		$message = wp_kses_post( (string) wp_unslash( $_POST['kmbkmb_restrict_message'] ?? '' ) );
-		update_post_meta( $post_id, '_mc_restrict_message', $message );
+		update_post_meta( $post_id, '_kmbkmb_restrict_message', $message );
+
+		if ( isset( $_POST['kmbkmb_drip_days'] ) ) {
+			update_post_meta( $post_id, '_kmbkmb_drip_days', absint( $_POST['kmbkmb_drip_days'] ) );
+		}
 	}
 }

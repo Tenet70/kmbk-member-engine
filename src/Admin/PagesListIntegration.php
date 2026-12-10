@@ -86,9 +86,9 @@ class PagesListIntegration {
 			return;
 		}
 
-		$enabled  = (bool) get_post_meta( $post_id, '_mc_restrict_enabled', true );
-		$mode     = (string) ( get_post_meta( $post_id, '_mc_restrict_mode', true ) ?: 'plans' );
-		$plan_ids = get_post_meta( $post_id, '_mc_restrict_plans', true );
+		$enabled  = (bool) get_post_meta( $post_id, '_kmbkmb_restrict_enabled', true );
+		$mode     = (string) ( get_post_meta( $post_id, '_kmbkmb_restrict_mode', true ) ?: 'plans' );
+		$plan_ids = get_post_meta( $post_id, '_kmbkmb_restrict_plans', true );
 		$plan_ids = is_array( $plan_ids ) ? array_map( 'absint', $plan_ids ) : array();
 
 		$all_plans   = $this->plans->all( array( 'status' => 'active' ) );

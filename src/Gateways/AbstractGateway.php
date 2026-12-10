@@ -113,6 +113,17 @@ abstract class AbstractGateway implements GatewayInterface {
 	}
 
 	/**
+	 * Default resume subscription handler (no-op unless gateway supports cancel-at-period-end resume).
+	 *
+	 * @param object $membership Membership object.
+	 * @return bool|\WP_Error
+	 */
+	public function resume_subscription( object $membership ) {
+		$this->memberships->resume( (int) $membership->id );
+		return true;
+	}
+
+	/**
 	 * Default portal URL (empty string if not supported by gateway).
 	 *
 	 * @param object $membership Membership object.
@@ -199,5 +210,16 @@ abstract class AbstractGateway implements GatewayInterface {
 			return (int) round( $amount );
 		}
 		return (int) round( $amount * 100 );
+	}
+
+	/**
+	 * Convert gateway smallest currency units back to decimal major units (respecting zero-decimal currencies).
+	 */
+	protected function from_minor_units( int $minor_amount, string $currency ): float {
+		$zero_decimal = array( 'JPY', 'KRW', 'VND', 'CLP' );
+		if ( in_array( strtoupper( $currency ), $zero_decimal, true ) ) {
+			return (float) $minor_amount;
+		}
+		return round( $minor_amount / 100, 2 );
 	}
 }

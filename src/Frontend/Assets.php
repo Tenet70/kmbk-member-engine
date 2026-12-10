@@ -74,14 +74,14 @@ class Assets {
 	 * Enqueue admin stylesheet & scripts on KMBK Member Engine screens and Pages/Posts list tables.
 	 */
 	public function enqueue_admin( string $hook_suffix ): void {
-		$is_mc_screen   = ( false !== strpos( $hook_suffix, 'kmbk-member-engine' ) );
-		$is_posts_table = ( 'edit.php' === $hook_suffix );
+		$is_kmbkmb_screen = ( false !== strpos( $hook_suffix, 'kmbk-member-engine' ) );
+		$is_posts_table   = ( 'edit.php' === $hook_suffix );
 
-		if ( ! $is_mc_screen && ! $is_posts_table ) {
+		if ( ! $is_kmbkmb_screen && ! $is_posts_table ) {
 			return;
 		}
 
-		if ( $is_mc_screen ) {
+		if ( $is_kmbkmb_screen ) {
 			wp_enqueue_style(
 				'kmbk-member-engine-admin',
 				KMBK_MEMBER_ENGINE_URL . 'assets/css/admin.css',

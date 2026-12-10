@@ -64,7 +64,7 @@ endif;
 				<input type="checkbox" name="kmbkmb_remember" value="1" />
 				<?php esc_html_e( 'Remember me', 'kmbk-member-engine' ); ?>
 			</label>
-			<a href="<?php echo esc_url( wp_lostpassword_url() ); ?>"><?php esc_html_e( 'Forgot password?', 'kmbk-member-engine' ); ?></a>
+			<a href="<?php echo esc_url( kmbk_member_engine()->get_lost_password_url() ); ?>"><?php esc_html_e( 'Forgot password?', 'kmbk-member-engine' ); ?></a>
 		</div>
 
 		<button type="submit" class="kmbkmb-btn kmbkmb-btn--primary kmbkmb-btn--full">

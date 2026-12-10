@@ -58,6 +58,7 @@ class Shortcodes {
 		add_shortcode( 'kmbk_member_engine_checkout', array( $this, 'render_checkout' ) );
 		add_shortcode( 'kmbk_member_engine_account', array( $this, 'render_account' ) );
 		add_shortcode( 'kmbk_member_engine_login', array( $this, 'render_login' ) );
+		add_shortcode( 'kmbk_member_engine_lost_password', array( $this, 'render_lost_password' ) );
 		add_shortcode( 'kmbk_member_engine_restrict', array( $this, 'render_restrict' ) );
 	}
 
@@ -182,15 +183,19 @@ class Shortcodes {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$return_status = sanitize_key( (string) wp_unslash( $_GET['kmbkmb_return'] ?? '' ) );
 
+		$offline_gw           = $this->gateways->get( 'offline' );
+		$offline_instructions = $offline_gw ? (string) ( $offline_gw->get_settings()['instructions'] ?? '' ) : '';
+
 		return $this->templates->render(
 			'account-dashboard.php',
 			array(
-				'user'          => $user,
-				'memberships'   => $enriched,
-				'payments'      => $payments,
-				'errors'        => CheckoutHandler::get_errors(),
-				'notices'       => CheckoutHandler::get_notices(),
-				'return_status' => $return_status,
+				'user'                 => $user,
+				'memberships'          => $enriched,
+				'payments'             => $payments,
+				'errors'               => CheckoutHandler::get_errors(),
+				'notices'              => CheckoutHandler::get_notices(),
+				'return_status'        => $return_status,
+				'offline_instructions' => $offline_instructions,
 			)
 		);
 	}
@@ -220,6 +225,20 @@ class Shortcodes {
 				'redirect'     => $redirect ?: kmbk_member_engine()->get_account_url(),
 				'pricing_url'  => kmbk_member_engine()->get_pricing_url(),
 				'errors'       => CheckoutHandler::get_errors(),
+			)
+		);
+	}
+
+	/**
+	 * Render branded password reset request form: [kmbk_member_engine_lost_password].
+	 */
+	public function render_lost_password(): string {
+		return $this->templates->render(
+			'lost-password-form.php',
+			array(
+				'errors'    => CheckoutHandler::get_errors(),
+				'notices'   => CheckoutHandler::get_notices(),
+				'login_url' => kmbk_member_engine()->get_login_url(),
 			)
 		);
 	}

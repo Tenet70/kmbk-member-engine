@@ -29,7 +29,7 @@ class PageProtectionManager {
 				'posts_per_page' => 200,
 				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 					array(
-						'key'   => '_mc_restrict_enabled',
+						'key'   => '_kmbkmb_restrict_enabled',
 						'value' => '1',
 					),
 				),
@@ -43,8 +43,8 @@ class PageProtectionManager {
 			if ( ! $post instanceof \WP_Post ) {
 				continue;
 			}
-			$mode     = (string) ( get_post_meta( $post->ID, '_mc_restrict_mode', true ) ?: 'plans' );
-			$plan_ids = get_post_meta( $post->ID, '_mc_restrict_plans', true );
+			$mode     = (string) ( get_post_meta( $post->ID, '_kmbkmb_restrict_mode', true ) ?: 'plans' );
+			$plan_ids = get_post_meta( $post->ID, '_kmbkmb_restrict_plans', true );
 			$plan_ids = is_array( $plan_ids ) ? array_map( 'absint', $plan_ids ) : array();
 
 			if ( 'plans' === $mode && in_array( $plan_id, $plan_ids, true ) ) {
@@ -72,24 +72,24 @@ class PageProtectionManager {
 			$action = 'redirect_login';
 		}
 
-		update_post_meta( $post_id, '_mc_restrict_enabled', 1 );
-		update_post_meta( $post_id, '_mc_restrict_action', $action );
+		update_post_meta( $post_id, '_kmbkmb_restrict_enabled', 1 );
+		update_post_meta( $post_id, '_kmbkmb_restrict_action', $action );
 
 		if ( $plan_id <= 0 ) {
-			update_post_meta( $post_id, '_mc_restrict_mode', 'logged_in' );
+			update_post_meta( $post_id, '_kmbkmb_restrict_mode', 'logged_in' );
 			return true;
 		}
 
-		update_post_meta( $post_id, '_mc_restrict_mode', 'plans' );
+		update_post_meta( $post_id, '_kmbkmb_restrict_mode', 'plans' );
 
-		$existing = get_post_meta( $post_id, '_mc_restrict_plans', true );
+		$existing = get_post_meta( $post_id, '_kmbkmb_restrict_plans', true );
 		$plans    = is_array( $existing ) ? array_map( 'absint', $existing ) : array();
 
 		if ( ! in_array( $plan_id, $plans, true ) ) {
 			$plans[] = $plan_id;
 		}
 
-		update_post_meta( $post_id, '_mc_restrict_plans', array_values( array_unique( array_filter( $plans ) ) ) );
+		update_post_meta( $post_id, '_kmbkmb_restrict_plans', array_values( array_unique( array_filter( $plans ) ) ) );
 
 		do_action( 'kmbk_member_engine_post_added_to_plan', $post_id, $plan_id, $action );
 
@@ -100,14 +100,14 @@ class PageProtectionManager {
 	 * Remove a plan from a page/post; disables restriction if no plans remain.
 	 */
 	public static function remove_post_from_plan( int $post_id, int $plan_id ): bool {
-		$existing = get_post_meta( $post_id, '_mc_restrict_plans', true );
+		$existing = get_post_meta( $post_id, '_kmbkmb_restrict_plans', true );
 		$plans    = is_array( $existing ) ? array_map( 'absint', $existing ) : array();
 		$plans    = array_values( array_diff( $plans, array( $plan_id ) ) );
 
-		update_post_meta( $post_id, '_mc_restrict_plans', $plans );
+		update_post_meta( $post_id, '_kmbkmb_restrict_plans', $plans );
 
 		if ( empty( $plans ) ) {
-			update_post_meta( $post_id, '_mc_restrict_enabled', 0 );
+			update_post_meta( $post_id, '_kmbkmb_restrict_enabled', 0 );
 		}
 
 		do_action( 'kmbk_member_engine_post_removed_from_plan', $post_id, $plan_id );
@@ -119,8 +119,8 @@ class PageProtectionManager {
 	 * Unlock / remove all KMBK Member Engine restrictions from a post or page.
 	 */
 	public static function unlock_post( int $post_id ): bool {
-		update_post_meta( $post_id, '_mc_restrict_enabled', 0 );
-		update_post_meta( $post_id, '_mc_restrict_plans', array() );
+		update_post_meta( $post_id, '_kmbkmb_restrict_enabled', 0 );
+		update_post_meta( $post_id, '_kmbkmb_restrict_plans', array() );
 		return true;
 	}
 

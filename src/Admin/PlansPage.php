@@ -112,10 +112,13 @@ class PlansPage {
 			'is_featured'            => ! empty( $_POST['is_featured'] ) ? 1 : 0,
 			'type'                   => sanitize_key( (string) wp_unslash( $_POST['type'] ?? 'free' ) ),
 			'price'                  => (float) ( $_POST['price'] ?? 0 ),
+			'setup_fee'              => (float) ( $_POST['setup_fee'] ?? 0 ),
 			'currency'               => strtoupper( sanitize_text_field( (string) wp_unslash( $_POST['currency'] ?? kmbk_member_engine()->get_setting( 'currency', 'USD' ) ) ) ),
 			'billing_interval'       => sanitize_key( (string) wp_unslash( $_POST['billing_interval'] ?? 'month' ) ),
 			'billing_interval_count' => absint( $_POST['billing_interval_count'] ?? 1 ),
+			'duration_days'          => absint( $_POST['duration_days'] ?? 0 ),
 			'trial_days'             => absint( $_POST['trial_days'] ?? 0 ),
+			'seat_limit'             => absint( $_POST['seat_limit'] ?? 0 ),
 			'wp_role'                => sanitize_key( (string) wp_unslash( $_POST['wp_role'] ?? '' ) ),
 			'redirect_url'           => esc_url_raw( (string) wp_unslash( $_POST['redirect_url'] ?? '' ) ),
 			'status'                 => sanitize_key( (string) wp_unslash( $_POST['status'] ?? 'active' ) ),
@@ -281,6 +284,29 @@ class PlansPage {
 							<input type="text" name="currency" value="<?php echo esc_attr( $plan ? $plan->currency : (string) kmbk_member_engine()->get_setting( 'currency', 'USD' ) ); ?>" style="width:80px;text-transform:uppercase;" maxlength="3" />
 						</td>
 					</tr>
+					<tr class="kmbkmb-paid-only">
+						<th><label for="kmbkmb_setup_fee"><?php esc_html_e( 'One-Time Setup / Initiation Fee', 'kmbk-member-engine' ); ?></label></th>
+						<td>
+							<input type="number" id="kmbkmb_setup_fee" name="setup_fee" step="0.01" min="0" value="<?php echo esc_attr( $plan ? number_format( (float) ( $plan->setup_fee ?? 0 ), 2, '.', '' ) : '0.00' ); ?>" style="width:120px;" />
+							<span class="description"><?php esc_html_e( 'Optional one-time fee charged on signup (0.00 = none).', 'kmbk-member-engine' ); ?></span>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="kmbkmb_duration_days"><?php esc_html_e( 'One-Time Pass Duration (Days)', 'kmbk-member-engine' ); ?></label></th>
+						<td>
+							<input type="number" id="kmbkmb_duration_days" name="duration_days" min="0" value="<?php echo esc_attr( (string) ( $plan ? ( $plan->duration_days ?? 0 ) : 0 ) ); ?>" style="width:90px;" />
+							<span class="description"><?php esc_html_e( 'For One-Time plans: 0 = lifetime access; e.g. 365 = 1-year expiring pass.', 'kmbk-member-engine' ); ?></span>
+						</td>
+					</tr>
+					<?php if ( kmbk_member_engine()->is_pro() ) : ?>
+						<tr>
+							<th><label for="kmbkmb_seat_limit"><?php esc_html_e( 'Team / Group Seat Limit (Pro)', 'kmbk-member-engine' ); ?></label></th>
+							<td>
+								<input type="number" id="kmbkmb_seat_limit" name="seat_limit" min="0" value="<?php echo esc_attr( (string) ( $plan ? ( $plan->seat_limit ?? 0 ) : 0 ) ); ?>" style="width:90px;" />
+								<span class="description"><?php esc_html_e( '0 = individual plan; e.g. 5 = owner can invite up to 5 team members via invite link.', 'kmbk-member-engine' ); ?></span>
+							</td>
+						</tr>
+					<?php endif; ?>
 					<tr class="kmbkmb-recurring-only">
 						<th><label for="kmbkmb_plan_interval"><?php esc_html_e( 'Billing Cycle', 'kmbk-member-engine' ); ?></label></th>
 						<td>
@@ -434,7 +460,7 @@ class PlansPage {
 							</thead>
 							<tbody>
 								<?php foreach ( $protected_posts as $p ) : ?>
-									<?php $p_action = (string) ( get_post_meta( $p->ID, '_mc_restrict_action', true ) ?: 'paywall' ); ?>
+									<?php $p_action = (string) ( get_post_meta( $p->ID, '_kmbkmb_restrict_action', true ) ?: 'paywall' ); ?>
 									<tr>
 										<td><strong><?php echo esc_html( $p->post_title ); ?></strong></td>
 										<td><?php echo esc_html( ucfirst( $p->post_type ) ); ?></td>

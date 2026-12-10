@@ -168,8 +168,9 @@ class SettingsPage {
 			array(
 				'pricing_page_id'  => __( 'Pricing / Join Page ([kmbk_member_engine_pricing])', 'kmbk-member-engine' ),
 				'checkout_page_id' => __( 'Checkout Page ([kmbk_member_engine_checkout])', 'kmbk-member-engine' ),
-				'account_page_id'  => __( 'Member Account Page ([kmbk_member_engine_account])', 'kmbk-member-engine' ),
-				'login_page_id'    => __( 'Login Page ([kmbk_member_engine_login])', 'kmbk-member-engine' ),
+				'account_page_id'       => __( 'Member Account Page ([kmbk_member_engine_account])', 'kmbk-member-engine' ),
+				'login_page_id'         => __( 'Login Page ([kmbk_member_engine_login])', 'kmbk-member-engine' ),
+				'lost_password_page_id' => __( 'Password Reset Page ([kmbk_member_engine_lost_password])', 'kmbk-member-engine' ),
 			)
 		);
 		?>
@@ -215,6 +216,25 @@ class SettingsPage {
 				<tr>
 					<th><label for="kmbkmb_teaser_words"><?php esc_html_e( 'Default Teaser Length (Words)', 'kmbk-member-engine' ); ?></label></th>
 					<td><input type="number" id="kmbkmb_teaser_words" name="default_teaser_words" min="10" max="500" value="<?php echo esc_attr( (string) ( $s['default_teaser_words'] ?? 40 ) ); ?>" style="width:90px;" /></td>
+				</tr>
+				<tr>
+					<th><?php esc_html_e( 'Private Site / Members-Only Mode', 'kmbk-member-engine' ); ?></th>
+					<td>
+						<label>
+							<input type="checkbox" name="private_site_mode" value="1" <?php checked( ! empty( $s['private_site_mode'] ) ); ?> />
+							<?php esc_html_e( 'Require login to view the entire site (Login, Pricing, Checkout, and Password Reset pages stay public).', 'kmbk-member-engine' ); ?>
+						</label>
+					</td>
+				</tr>
+				<tr>
+					<th><label for="kmbkmb_tax_rate"><?php esc_html_e( 'Tax / VAT Rate (%) & Invoice Details', 'kmbk-member-engine' ); ?></label></th>
+					<td>
+						<input type="number" step="0.01" min="0" max="50" id="kmbkmb_tax_rate" name="tax_rate" value="<?php echo esc_attr( (string) ( $s['tax_rate'] ?? 0 ) ); ?>" style="width:90px;" /> %
+						<p class="description" style="margin-bottom:8px;"><?php esc_html_e( 'Optional flat tax percentage added at checkout when Stripe Automatic Tax is disabled.', 'kmbk-member-engine' ); ?></p>
+						<input type="text" name="invoice_company_name" value="<?php echo esc_attr( (string) ( $s['invoice_company_name'] ?? get_bloginfo( 'name' ) ) ); ?>" class="regular-text" placeholder="<?php esc_attr_e( 'Company Name on Invoices', 'kmbk-member-engine' ); ?>" style="margin-bottom:6px;display:block;" />
+						<input type="text" name="invoice_tax_id" value="<?php echo esc_attr( (string) ( $s['invoice_tax_id'] ?? '' ) ); ?>" class="regular-text" placeholder="<?php esc_attr_e( 'Tax / VAT / GST ID (Optional)', 'kmbk-member-engine' ); ?>" style="margin-bottom:6px;display:block;" />
+						<textarea name="invoice_company_address" rows="2" class="regular-text" placeholder="<?php esc_attr_e( 'Business address printed on member receipts/invoices', 'kmbk-member-engine' ); ?>"><?php echo esc_textarea( (string) ( $s['invoice_company_address'] ?? '' ) ); ?></textarea>
+					</td>
 				</tr>
 				<?php do_action( 'kmbk_member_engine_settings_general_rows', $s, $pages ); ?>
 				<tr>
@@ -413,9 +433,26 @@ class SettingsPage {
 				<tr>
 					<th><?php esc_html_e( 'Welcome Email', 'kmbk-member-engine' ); ?></th>
 					<td>
-						<label><input type="checkbox" name="enable_welcome_email" value="1" <?php checked( ! empty( $e['enable_welcome_email'] ) ); ?> /> <?php esc_html_e( 'Send when membership activates', 'kmbk-member-engine' ); ?></label><br /><br />
+						<label><input type="checkbox" name="enable_welcome_email" value="1" <?php checked( ! empty( $e['enable_welcome_email'] ) ); ?> /> <?php esc_html_e( 'Send branded HTML welcome email when membership activates', 'kmbk-member-engine' ); ?></label><br /><br />
 						<input type="text" name="welcome_subject" value="<?php echo esc_attr( (string) ( $e['welcome_subject'] ?? '' ) ); ?>" class="large-text" placeholder="Subject" /><br /><br />
 						<textarea name="welcome_body" rows="5" class="large-text"><?php echo esc_textarea( (string) ( $e['welcome_body'] ?? '' ) ); ?></textarea>
+					</td>
+				</tr>
+				<tr>
+					<th><?php esc_html_e( 'Admin New Member Alert', 'kmbk-member-engine' ); ?></th>
+					<td>
+						<label><input type="checkbox" name="enable_admin_email" value="1" <?php checked( ! empty( $e['enable_admin_email'] ) ); ?> /> <?php esc_html_e( 'Notify administrator when a new membership activates', 'kmbk-member-engine' ); ?></label><br /><br />
+						<input type="email" name="admin_notify_email" value="<?php echo esc_attr( (string) ( $e['admin_notify_email'] ?? get_option( 'admin_email' ) ) ); ?>" class="regular-text" placeholder="<?php echo esc_attr( (string) get_option( 'admin_email' ) ); ?>" />
+					</td>
+				</tr>
+				<tr>
+					<th><?php esc_html_e( 'Expiring-Soon Reminder Email', 'kmbk-member-engine' ); ?></th>
+					<td>
+						<label><input type="checkbox" name="enable_expiring_email" value="1" <?php checked( ! empty( $e['enable_expiring_email'] ) ); ?> /> <?php esc_html_e( 'Automatically remind members before their membership expires', 'kmbk-member-engine' ); ?></label>
+						&nbsp;
+						<input type="number" name="expiring_days_before" min="1" max="30" value="<?php echo esc_attr( (string) ( $e['expiring_days_before'] ?? 3 ) ); ?>" style="width:65px;" /> <?php esc_html_e( 'days before', 'kmbk-member-engine' ); ?><br /><br />
+						<input type="text" name="expiring_subject" value="<?php echo esc_attr( (string) ( $e['expiring_subject'] ?? __( 'Your {plan_name} membership expires soon', 'kmbk-member-engine' ) ) ); ?>" class="large-text" placeholder="Subject" /><br /><br />
+						<textarea name="expiring_body" rows="4" class="large-text"><?php echo esc_textarea( (string) ( $e['expiring_body'] ?? __( "Hi {user_name},\n\nYour {plan_name} membership on {site_name} expires on {expires_date}.\n\nRenew or manage your membership anytime:\n{account_url}", 'kmbk-member-engine' ) ) ); ?></textarea>
 					</td>
 				</tr>
 				<?php do_action( 'kmbk_member_engine_settings_email_rows', $e ); ?>
@@ -442,7 +479,13 @@ class SettingsPage {
 				'checkout_page_id'         => absint( $_POST['checkout_page_id'] ?? 0 ),
 				'account_page_id'          => absint( $_POST['account_page_id'] ?? 0 ),
 				'login_page_id'            => absint( $_POST['login_page_id'] ?? 0 ),
+				'lost_password_page_id'    => absint( $_POST['lost_password_page_id'] ?? 0 ),
 				'default_teaser_words'     => max( 10, absint( $_POST['default_teaser_words'] ?? 40 ) ),
+				'private_site_mode'        => ! empty( $_POST['private_site_mode'] ) ? 1 : 0,
+				'tax_rate'                 => max( 0.0, min( 50.0, (float) ( $_POST['tax_rate'] ?? 0 ) ) ),
+				'invoice_company_name'     => sanitize_text_field( (string) wp_unslash( $_POST['invoice_company_name'] ?? '' ) ),
+				'invoice_tax_id'           => sanitize_text_field( (string) wp_unslash( $_POST['invoice_tax_id'] ?? '' ) ),
+				'invoice_company_address'  => sanitize_textarea_field( (string) wp_unslash( $_POST['invoice_company_address'] ?? '' ) ),
 				'admin_bypass_restriction' => ! empty( $_POST['admin_bypass_restriction'] ) ? 1 : 0,
 				'delete_data_on_uninstall' => ! empty( $_POST['delete_data_on_uninstall'] ) ? 1 : 0,
 			)
@@ -508,8 +551,14 @@ class SettingsPage {
 				'from_name'            => sanitize_text_field( (string) wp_unslash( $_POST['from_name'] ?? '' ) ),
 				'from_email'           => sanitize_email( (string) wp_unslash( $_POST['from_email'] ?? '' ) ),
 				'enable_welcome_email' => ! empty( $_POST['enable_welcome_email'] ) ? 1 : 0,
-				'welcome_subject'      => sanitize_text_field( (string) wp_unslash( $_POST['welcome_subject'] ?? '' ) ),
-				'welcome_body'         => sanitize_textarea_field( (string) wp_unslash( $_POST['welcome_body'] ?? '' ) ),
+				'welcome_subject'       => sanitize_text_field( (string) wp_unslash( $_POST['welcome_subject'] ?? '' ) ),
+				'welcome_body'          => sanitize_textarea_field( (string) wp_unslash( $_POST['welcome_body'] ?? '' ) ),
+				'enable_admin_email'    => ! empty( $_POST['enable_admin_email'] ) ? 1 : 0,
+				'admin_notify_email'    => sanitize_email( (string) wp_unslash( $_POST['admin_notify_email'] ?? '' ) ),
+				'enable_expiring_email' => ! empty( $_POST['enable_expiring_email'] ) ? 1 : 0,
+				'expiring_days_before'  => max( 1, min( 30, absint( $_POST['expiring_days_before'] ?? 3 ) ) ),
+				'expiring_subject'      => sanitize_text_field( (string) wp_unslash( $_POST['expiring_subject'] ?? '' ) ),
+				'expiring_body'         => sanitize_textarea_field( (string) wp_unslash( $_POST['expiring_body'] ?? '' ) ),
 			)
 		);
 
@@ -541,9 +590,13 @@ class SettingsPage {
 					'title'   => __( 'Member Account', 'kmbk-member-engine' ),
 					'content' => '[kmbk_member_engine_account]',
 				),
-				'login_page_id'    => array(
+				'login_page_id'         => array(
 					'title'   => __( 'Member Login', 'kmbk-member-engine' ),
 					'content' => '[kmbk_member_engine_login]',
+				),
+				'lost_password_page_id' => array(
+					'title'   => __( 'Reset Password', 'kmbk-member-engine' ),
+					'content' => '[kmbk_member_engine_lost_password]',
 				),
 			)
 		);

@@ -34,6 +34,7 @@ class GatewayManager {
 		$defaults = array(
 			new FreeGateway( $plans, $memberships, $payments ),
 			new StripeGateway( $plans, $memberships, $payments ),
+			new OfflineGateway( $plans, $memberships, $payments ),
 		);
 
 		/**

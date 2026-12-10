@@ -69,6 +69,7 @@ $is_free = ( 'free' === $plan->type || (float) $plan->price <= 0 );
 			<?php wp_nonce_field( 'kmbkmb_checkout', 'kmbkmb_checkout_nonce' ); ?>
 			<input type="hidden" name="kmbkmb_action" value="checkout" />
 			<input type="hidden" name="kmbkmb_plan_id" value="<?php echo esc_attr( (string) $plan->id ); ?>" />
+			<input type="text" name="kmbkmb_hp_company" value="" style="display:none !important;" tabindex="-1" autocomplete="off" aria-hidden="true" />
 
 			<?php if ( $is_logged_in ) : ?>
 				<div class="kmbkmb-logged-in-banner">
@@ -145,12 +146,26 @@ $is_free = ( 'free' === $plan->type || (float) $plan->price <= 0 );
 				</fieldset>
 			<?php endif; ?>
 
+			<?php do_action( 'kmbk_member_engine_checkout_before_payment', $plan ); ?>
+
 			<?php if ( ! $is_free ) : ?>
+				<?php $tax_rate = (float) kmbk_member_engine()->get_setting( 'tax_rate', 0 ); ?>
+				<?php if ( $tax_rate > 0 ) : ?>
+					<p class="kmbkmb-muted-note" style="margin:0 0 12px;">
+						<?php
+						printf(
+							/* translators: %s: tax percentage */
+							esc_html__( 'Applicable tax (%s%%) will be added at checkout.', 'kmbk-member-engine' ),
+							esc_html( rtrim( rtrim( number_format( $tax_rate, 2 ), '0' ), '.' ) )
+						);
+						?>
+					</p>
+				<?php endif; ?>
 				<fieldset class="kmbkmb-fieldset">
 					<legend><?php esc_html_e( 'Select Payment Method', 'kmbk-member-engine' ); ?></legend>
 					<?php if ( empty( $paid_gateways ) ) : ?>
 						<div class="kmbkmb-alert kmbkmb-alert--error">
-							<?php esc_html_e( 'No payment gateways are currently configured. Please enable Stripe, PayPal, or Square in KMBK Member Engine Settings.', 'kmbk-member-engine' ); ?>
+							<?php esc_html_e( 'No payment gateways are currently configured. Please enable Stripe, Offline, PayPal, or Square in KMBK Member Engine Settings.', 'kmbk-member-engine' ); ?>
 						</div>
 					<?php else : ?>
 						<div class="kmbkmb-gateway-list">
@@ -167,6 +182,8 @@ $is_free = ( 'free' === $plan->type || (float) $plan->price <= 0 );
 					<?php endif; ?>
 				</fieldset>
 			<?php endif; ?>
+
+			<?php do_action( 'kmbk_member_engine_checkout_before_submit', $plan ); ?>
 
 			<button type="submit" class="kmbkmb-btn kmbkmb-btn--primary kmbkmb-btn--full kmbkmb-btn--lg" <?php echo ( ! $is_free && empty( $paid_gateways ) ) ? 'disabled' : ''; ?>>
 				<?php

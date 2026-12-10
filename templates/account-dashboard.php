@@ -24,6 +24,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<div class="kmbkmb-alert kmbkmb-alert--success">
 			<?php esc_html_e( 'Thank you! Your membership payment was received and your account is being updated.', 'kmbk-member-engine' ); ?>
 		</div>
+	<?php elseif ( 'offline_pending' === $return_status ) : ?>
+		<div class="kmbkmb-alert kmbkmb-alert--info">
+			<strong><?php esc_html_e( 'Offline Payment Pending:', 'kmbk-member-engine' ); ?></strong>
+			<?php echo esc_html( ! empty( $offline_instructions ) ? $offline_instructions : __( 'Please complete your offline transfer. Your membership will activate once payment is confirmed.', 'kmbk-member-engine' ) ); ?>
+		</div>
 	<?php elseif ( 'pending' === $return_status ) : ?>
 		<div class="kmbkmb-alert kmbkmb-alert--info">
 			<?php esc_html_e( 'Your registration has been received and is pending administrator approval.', 'kmbk-member-engine' ); ?>
@@ -93,6 +98,27 @@ if ( ! defined( 'ABSPATH' ) ) {
 									<span class="kmbkmb-status kmbkmb-status--<?php echo esc_attr( sanitize_html_class( (string) $m->status ) ); ?>">
 										<?php echo esc_html( ucfirst( str_replace( '_', ' ', (string) $m->status ) ) ); ?>
 									</span>
+									<?php if ( ! empty( $m->cancel_at_period_end ) && ! empty( $m->expires_at ) ) : ?>
+										<br /><small class="kmbkmb-muted-note">
+											<?php
+											printf(
+												/* translators: %s: end date */
+												esc_html__( 'Cancels on %s', 'kmbk-member-engine' ),
+												esc_html( wp_date( get_option( 'date_format' ), strtotime( (string) $m->expires_at ) ) )
+											);
+											?>
+										</small>
+									<?php elseif ( ! empty( $m->expires_at ) && '0000-00-00 00:00:00' !== (string) $m->expires_at ) : ?>
+										<br /><small class="kmbkmb-muted-note">
+											<?php
+											printf(
+												/* translators: %s: expiry date */
+												esc_html__( 'Renews/Expires %s', 'kmbk-member-engine' ),
+												esc_html( wp_date( get_option( 'date_format' ), strtotime( (string) $m->expires_at ) ) )
+											);
+											?>
+										</small>
+									<?php endif; ?>
 								</td>
 								<td><?php echo esc_html( ucfirst( (string) $m->gateway ) ); ?></td>
 								<td><?php echo $m->started_at ? esc_html( wp_date( get_option( 'date_format' ), strtotime( (string) $m->started_at ) ) ) : '&mdash;'; ?></td>
@@ -108,7 +134,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 										</form>
 									<?php endif; ?>
 
-									<?php if ( in_array( $m->status, array( 'active', 'trialing', 'past_due' ), true ) ) : ?>
+									<?php do_action( 'kmbk_member_engine_account_membership_actions', $m ); ?>
+
+									<?php if ( ! empty( $m->cancel_at_period_end ) && in_array( $m->status, array( 'active', 'trialing' ), true ) ) : ?>
+										<form method="post" style="display:inline;">
+											<?php wp_nonce_field( 'kmbkmb_account_action', 'kmbkmb_account_nonce' ); ?>
+											<input type="hidden" name="kmbkmb_action" value="resume_membership" />
+											<input type="hidden" name="kmbkmb_membership_id" value="<?php echo esc_attr( (string) $m->id ); ?>" />
+											<button type="submit" class="kmbkmb-btn kmbkmb-btn--primary kmbkmb-btn--sm">
+												<?php esc_html_e( 'Resume', 'kmbk-member-engine' ); ?>
+											</button>
+										</form>
+									<?php elseif ( in_array( $m->status, array( 'active', 'trialing', 'past_due' ), true ) ) : ?>
 										<form method="post" style="display:inline;" onsubmit="return confirm('<?php echo esc_js( __( 'Are you sure you want to cancel this membership?', 'kmbk-member-engine' ) ); ?>');">
 											<?php wp_nonce_field( 'kmbkmb_account_action', 'kmbkmb_account_nonce' ); ?>
 											<input type="hidden" name="kmbkmb_action" value="cancel_membership" />
@@ -127,22 +164,33 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<?php endif; ?>
 	</div>
 
+	<?php do_action( 'kmbk_member_engine_account_after_memberships', $user, $memberships ); ?>
+
 	<?php if ( ! empty( $payments ) ) : ?>
 		<div class="kmbkmb-card">
-			<h3><?php esc_html_e( 'Payment History', 'kmbk-member-engine' ); ?></h3>
+			<h3><?php esc_html_e( 'Payment History & Invoices', 'kmbk-member-engine' ); ?></h3>
 			<div class="kmbkmb-table-responsive">
 				<table class="kmbkmb-table">
 					<thead>
 						<tr>
+							<th><?php esc_html_e( 'Invoice', 'kmbk-member-engine' ); ?></th>
 							<th><?php esc_html_e( 'Date', 'kmbk-member-engine' ); ?></th>
 							<th><?php esc_html_e( 'Amount', 'kmbk-member-engine' ); ?></th>
 							<th><?php esc_html_e( 'Method', 'kmbk-member-engine' ); ?></th>
 							<th><?php esc_html_e( 'Status', 'kmbk-member-engine' ); ?></th>
+							<th><?php esc_html_e( 'Receipt', 'kmbk-member-engine' ); ?></th>
 						</tr>
 					</thead>
 					<tbody>
 						<?php foreach ( $payments as $p ) : ?>
+							<?php
+							$inv_url = wp_nonce_url(
+								add_query_arg( 'kmbkmb_invoice', (int) $p->id, home_url( '/' ) ),
+								'kmbkmb_invoice_' . (int) $p->id
+							);
+							?>
 							<tr>
+								<td><code><?php echo esc_html( (string) ( $p->invoice_number ?: 'INV-' . $p->id ) ); ?></code></td>
 								<td><?php echo esc_html( wp_date( get_option( 'date_format' ), strtotime( (string) $p->created_at ) ) ); ?></td>
 								<td><?php echo esc_html( kmbk_member_engine()->format_price( (float) $p->amount, (string) $p->currency ) ); ?></td>
 								<td><?php echo esc_html( ucfirst( (string) $p->gateway ) ); ?></td>
@@ -151,6 +199,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 										<?php echo esc_html( ucfirst( (string) $p->status ) ); ?>
 									</span>
 								</td>
+								<td><a href="<?php echo esc_url( $inv_url ); ?>" target="_blank" rel="noopener" class="kmbkmb-btn kmbkmb-btn--secondary kmbkmb-btn--sm"><?php esc_html_e( 'Print Invoice', 'kmbk-member-engine' ); ?></a></td>
 							</tr>
 						<?php endforeach; ?>
 					</tbody>

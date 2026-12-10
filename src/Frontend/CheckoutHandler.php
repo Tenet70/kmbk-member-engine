@@ -1,6 +1,7 @@
 <?php
 /**
- * Handles Membership Join / Checkout, Login, Account Cancellation & Portal Actions.
+ * Handles Membership Join / Checkout, Coupons & Tax Calculation, Login,
+ * Branded Password Reset, Account Cancellation / Resume, Billing Portal & Printable Invoices.
  *
  * @package KMBKMemberEngine\Frontend
  */
@@ -10,8 +11,10 @@ declare(strict_types=1);
 namespace KMBKMemberEngine\Frontend;
 
 use KMBKMemberEngine\Database\MembershipRepository;
+use KMBKMemberEngine\Database\PaymentRepository;
 use KMBKMemberEngine\Database\PlanRepository;
 use KMBKMemberEngine\Gateways\GatewayManager;
+use KMBKMemberEngine\Templates\TemplateLoader;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -21,64 +24,90 @@ class CheckoutHandler {
 
 	private PlanRepository $plans;
 	private MembershipRepository $memberships;
+	private PaymentRepository $payments;
 	private GatewayManager $gateways;
+	private TemplateLoader $templates;
 
-	/**
-	 * Error messages stored for rendering on the current request.
-	 *
-	 * @var array<int, string>
-	 */
+	/** @var array<int, string> */
 	private static array $errors = array();
 
-	/**
-	 * Success notices stored for rendering on the current request.
-	 *
-	 * @var array<int, string>
-	 */
+	/** @var array<int, string> */
 	private static array $notices = array();
 
 	public function __construct(
 		PlanRepository $plans,
 		MembershipRepository $memberships,
-		GatewayManager $gateways
+		PaymentRepository $payments,
+		GatewayManager $gateways,
+		TemplateLoader $templates
 	) {
 		$this->plans       = $plans;
 		$this->memberships = $memberships;
+		$this->payments    = $payments;
 		$this->gateways    = $gateways;
+		$this->templates   = $templates;
 	}
 
 	public function register_hooks(): void {
+		add_action( 'template_redirect', array( $this, 'maybe_render_invoice' ), 3 );
 		add_action( 'template_redirect', array( $this, 'process_frontend_forms' ) );
 	}
 
-	/**
-	 * Return request error messages.
-	 *
-	 * @return array<int, string>
-	 */
+	/** @return array<int, string> */
 	public static function get_errors(): array {
 		return self::$errors;
 	}
 
-	/**
-	 * Return request success messages.
-	 *
-	 * @return array<int, string>
-	 */
+	/** @return array<int, string> */
 	public static function get_notices(): array {
 		return self::$notices;
 	}
 
 	/**
-	 * Dispatch frontend POST form actions.
+	 * Render a clean printable HTML invoice/receipt when ?kmbkmb_invoice={id} is requested.
 	 */
+	public function maybe_render_invoice(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( empty( $_GET['kmbkmb_invoice'] ) ) {
+			return;
+		}
+		if ( ! is_user_logged_in() ) {
+			auth_redirect();
+		}
+
+		$payment_id = absint( $_GET['kmbkmb_invoice'] );
+		$nonce      = sanitize_text_field( (string) wp_unslash( $_GET['_wpnonce'] ?? '' ) );
+		if ( ! wp_verify_nonce( $nonce, 'kmbkmb_invoice_' . $payment_id ) ) {
+			wp_die( esc_html__( 'Invalid invoice link.', 'kmbk-member-engine' ), 403 );
+		}
+
+		$payment = $this->payments->find( $payment_id );
+		if ( ! $payment || ( (int) $payment->user_id !== get_current_user_id() && ! current_user_can( 'manage_options' ) ) ) {
+			wp_die( esc_html__( 'Invoice not found.', 'kmbk-member-engine' ), 404 );
+		}
+
+		$user = get_userdata( (int) $payment->user_id );
+		$plan = $this->plans->find( (int) $payment->plan_id );
+
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo $this->templates->render(
+			'invoice-view.php',
+			array(
+				'payment' => $payment,
+				'user'    => $user,
+				'plan'    => $plan,
+			)
+		);
+		exit;
+	}
+
 	public function process_frontend_forms(): void {
 		$request_method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
 		if ( 'POST' !== $request_method ) {
 			return;
 		}
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce is verified inside each action handler.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified in each action handler.
 		$action = isset( $_POST['kmbkmb_action'] ) ? sanitize_key( wp_unslash( $_POST['kmbkmb_action'] ) ) : '';
 		if ( '' === $action ) {
 			return;
@@ -93,8 +122,16 @@ class CheckoutHandler {
 				$this->handle_login();
 				break;
 
+			case 'lost_password':
+				$this->handle_lost_password();
+				break;
+
 			case 'cancel_membership':
 				$this->handle_cancel_membership();
+				break;
+
+			case 'resume_membership':
+				$this->handle_resume_membership();
 				break;
 
 			case 'open_portal':
@@ -103,12 +140,15 @@ class CheckoutHandler {
 		}
 	}
 
-	/**
-	 * Process Join / Checkout submission (supports logged-out registration + free/Stripe/PayPal/Square).
-	 */
 	private function handle_checkout(): void {
 		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['kmbkmb_checkout_nonce'] ?? '' ) ), 'kmbkmb_checkout' ) ) {
 			self::$errors[] = __( 'Security verification failed. Please refresh and try again.', 'kmbk-member-engine' );
+			return;
+		}
+
+		// Built-in silent honeypot check against registration spam bots.
+		if ( ! empty( $_POST['kmbkmb_hp_company'] ) ) {
+			self::$errors[] = __( 'Registration rejected by spam protection.', 'kmbk-member-engine' );
 			return;
 		}
 
@@ -120,6 +160,41 @@ class CheckoutHandler {
 			return;
 		}
 
+		// Allow Pro (e.g., Cloudflare Turnstile) to validate checkout submission before creating a user.
+		$validation = apply_filters( 'kmbk_member_engine_validate_checkout', true, $plan, $_POST );
+		if ( is_wp_error( $validation ) ) {
+			self::$errors[] = $validation->get_error_message();
+			return;
+		}
+
+		// Calculate subtotal, optional Pro coupon discount, setup fee, and configured tax.
+		$coupon_code = strtoupper( trim( sanitize_text_field( (string) wp_unslash( $_POST['kmbkmb_coupon_code'] ?? '' ) ) ) );
+		$base_price  = (float) $plan->price;
+		$setup_fee   = (float) ( $plan->setup_fee ?? 0.0 );
+		$tax_rate    = max( 0.0, (float) kmbk_member_engine()->get_setting( 'tax_rate', 0 ) );
+
+		$totals = array(
+			'base_price'      => $base_price,
+			'setup_fee'       => $setup_fee,
+			'subtotal'        => $base_price + $setup_fee,
+			'discount_amount' => 0.0,
+			'coupon_code'     => '',
+			'coupon_error'    => '',
+			'final_price'     => $base_price,
+			'tax_amount'      => 0.0,
+			'final_total'     => $base_price + $setup_fee,
+		);
+
+		$totals = (array) apply_filters( 'kmbk_member_engine_calculate_checkout_totals', $totals, $plan, $coupon_code );
+		if ( ! empty( $totals['coupon_error'] ) ) {
+			self::$errors[] = (string) $totals['coupon_error'];
+			return;
+		}
+
+		$taxable_amount       = max( 0.0, (float) $totals['final_price'] + (float) $totals['setup_fee'] );
+		$totals['tax_amount'] = $tax_rate > 0 ? round( $taxable_amount * ( $tax_rate / 100 ), 2 ) : 0.0;
+		$totals['final_total'] = round( $taxable_amount + (float) $totals['tax_amount'], 2 );
+
 		// 1. Resolve or register the WordPress user.
 		$user = is_user_logged_in() ? wp_get_current_user() : $this->register_or_authenticate_user();
 		if ( is_wp_error( $user ) ) {
@@ -127,11 +202,11 @@ class CheckoutHandler {
 			return;
 		}
 
-		// 2. Save custom registration fields (configured in Admin → Settings → Custom Fields).
+		// 2. Save custom registration fields.
 		$this->save_custom_fields( $user->ID );
 
-		// 3. Determine payment gateway.
-		$is_free = ( 'free' === $plan->type || (float) $plan->price <= 0 );
+		// 3. Determine payment gateway (100% off coupon turns paid checkout into Free instant activation).
+		$is_free = ( 'free' === $plan->type || (float) $totals['final_total'] <= 0 );
 		if ( $is_free ) {
 			$gateway_id = 'free';
 		} else {
@@ -151,6 +226,10 @@ class CheckoutHandler {
 				'plan_id' => $plan->id,
 				'status'  => 'pending',
 				'gateway' => $gateway_id,
+				'meta'    => array(
+					'coupon_code'     => (string) $totals['coupon_code'],
+					'discount_amount' => (float) $totals['discount_amount'],
+				),
 			)
 		);
 
@@ -159,13 +238,21 @@ class CheckoutHandler {
 			return;
 		}
 
+		// Record coupon redemption if applicable.
+		if ( ! empty( $totals['coupon_code'] ) ) {
+			do_action( 'kmbk_member_engine_coupon_redeemed', (string) $totals['coupon_code'], $membership_id, $user->ID );
+		}
+
 		// 5. Hand off to selected gateway.
 		$session = $gateway->create_checkout_session(
 			$plan,
 			$user,
 			$membership_id,
-			array(
-				'cancel_url' => kmbk_member_engine()->get_checkout_url( $plan->slug ),
+			array_merge(
+				$totals,
+				array(
+					'cancel_url' => kmbk_member_engine()->get_checkout_url( $plan->slug ),
+				)
 			)
 		);
 
@@ -176,7 +263,6 @@ class CheckoutHandler {
 		}
 
 		if ( ! empty( $session['redirect_url'] ) ) {
-			// External redirect needed for Stripe/PayPal/Square hosted checkout pages.
 			// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
 			wp_redirect( esc_url_raw( (string) $session['redirect_url'] ) );
 			exit;
@@ -186,8 +272,6 @@ class CheckoutHandler {
 	}
 
 	/**
-	 * Register a new WordPress user during checkout.
-	 *
 	 * @return \WP_User|\WP_Error
 	 */
 	private function register_or_authenticate_user() {
@@ -234,6 +318,8 @@ class CheckoutHandler {
 			return $user_id;
 		}
 
+		do_action( 'kmbk_member_engine_user_registered', (int) $user_id );
+
 		wp_set_current_user( $user_id );
 		wp_set_auth_cookie( $user_id, true );
 
@@ -241,9 +327,6 @@ class CheckoutHandler {
 		return $user instanceof \WP_User ? $user : new \WP_Error( 'kmbkmb_user_error', __( 'Unable to load new user account.', 'kmbk-member-engine' ) );
 	}
 
-	/**
-	 * Persist admin-configured custom signup fields to user meta.
-	 */
 	private function save_custom_fields( int $user_id ): void {
 		$fields = get_option( 'kmbk_member_engine_custom_fields', array() );
 		if ( ! is_array( $fields ) || empty( $fields ) ) {
@@ -259,14 +342,11 @@ class CheckoutHandler {
 			$post_key = 'kmbkmb_field_' . $key;
 			if ( isset( $_POST[ $post_key ] ) ) {
 				$value = sanitize_text_field( (string) wp_unslash( $_POST[ $post_key ] ) );
-				update_user_meta( $user_id, '_mc_field_' . $key, $value );
+				update_user_meta( $user_id, '_kmbkmb_field_' . $key, $value );
 			}
 		}
 	}
 
-	/**
-	 * Handle branded [kmbk_member_engine_login] form submission.
-	 */
 	private function handle_login(): void {
 		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['kmbkmb_login_nonce'] ?? '' ) ), 'kmbkmb_login' ) ) {
 			self::$errors[] = __( 'Security verification failed. Please try again.', 'kmbk-member-engine' );
@@ -301,8 +381,29 @@ class CheckoutHandler {
 	}
 
 	/**
-	 * Handle member self-service cancellation from [kmbk_member_engine_account].
+	 * Handle branded [kmbk_member_engine_lost_password] submission via WordPress native retrieve_password().
 	 */
+	private function handle_lost_password(): void {
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['kmbkmb_lostpw_nonce'] ?? '' ) ), 'kmbkmb_lost_password' ) ) {
+			self::$errors[] = __( 'Security verification failed. Please try again.', 'kmbk-member-engine' );
+			return;
+		}
+
+		$user_login = sanitize_text_field( (string) wp_unslash( $_POST['kmbkmb_user_login'] ?? '' ) );
+		if ( '' === $user_login ) {
+			self::$errors[] = __( 'Please enter your username or email address.', 'kmbk-member-engine' );
+			return;
+		}
+
+		$result = retrieve_password( $user_login );
+		if ( is_wp_error( $result ) ) {
+			self::$errors[] = wp_strip_all_tags( $result->get_error_message() );
+			return;
+		}
+
+		self::$notices[] = __( 'If an account matches that email or username, a password reset link has been sent.', 'kmbk-member-engine' );
+	}
+
 	private function handle_cancel_membership(): void {
 		if ( ! is_user_logged_in() ) {
 			return;
@@ -332,12 +433,44 @@ class CheckoutHandler {
 			$this->memberships->cancel( $membership->id );
 		}
 
-		self::$notices[] = __( 'Your membership has been canceled.', 'kmbk-member-engine' );
+		$refreshed       = $this->memberships->find( $membership->id );
+		self::$notices[] = ( $refreshed && ! empty( $refreshed->cancel_at_period_end ) )
+			? __( 'Your subscription is set to cancel at the end of your current billing period. You retain full access until then.', 'kmbk-member-engine' )
+			: __( 'Your membership has been canceled.', 'kmbk-member-engine' );
 	}
 
-	/**
-	 * Redirect member to hosted billing portal (e.g. Stripe Billing Portal).
-	 */
+	private function handle_resume_membership(): void {
+		if ( ! is_user_logged_in() ) {
+			return;
+		}
+
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['kmbkmb_account_nonce'] ?? '' ) ), 'kmbkmb_account_action' ) ) {
+			self::$errors[] = __( 'Invalid request.', 'kmbk-member-engine' );
+			return;
+		}
+
+		$membership_id = absint( $_POST['kmbkmb_membership_id'] ?? 0 );
+		$membership    = $membership_id ? $this->memberships->find( $membership_id ) : null;
+
+		if ( ! $membership || (int) $membership->user_id !== get_current_user_id() ) {
+			self::$errors[] = __( 'Membership not found.', 'kmbk-member-engine' );
+			return;
+		}
+
+		$gateway = $this->gateways->get( (string) $membership->gateway );
+		if ( $gateway && method_exists( $gateway, 'resume_subscription' ) ) {
+			$result = $gateway->resume_subscription( $membership );
+			if ( is_wp_error( $result ) ) {
+				self::$errors[] = $result->get_error_message();
+				return;
+			}
+		} else {
+			$this->memberships->resume( $membership->id );
+		}
+
+		self::$notices[] = __( 'Your subscription has been resumed!', 'kmbk-member-engine' );
+	}
+
 	private function handle_open_portal(): void {
 		if ( ! is_user_logged_in() ) {
 			return;
